@@ -59,7 +59,7 @@
 
   function call(action, data, tokenOverride) {
     var url = $('url').value.trim();
-    if (!window.TECHOU_TRANSPORT && !url) return Promise.resolve({ ok: false, error: 'GAS の URL を入れてください' });
+    if (!window.TECHOU_TRANSPORT && !url) return Promise.resolve({ ok: false, error: 'GAS の URL を入れてください', _ms: 0 });
     var body = { token: tokenOverride != null ? tokenOverride : $('token').value, action: action };
     for (var k in data) if (Object.prototype.hasOwnProperty.call(data, k)) body[k] = data[k];
     var t0 = Date.now();
@@ -79,7 +79,7 @@
   $('ping').onclick = function () {
     show('pingOut', '問い合わせ中…');
     busy(this, call('ping', {})).then(function (r) {
-      show('pingOut', (r.ok ? '✓ つながりました' : '✗ ' + r.error) + '（' + r._ms + 'ミリ秒）\n\n' + JSON.stringify(r, null, 2));
+      show('pingOut', (r.ok ? '✓ つながりました' : '✗ ' + r.error) + (r._ms ? '（' + r._ms + 'ミリ秒）' : '') + '\n\n' + JSON.stringify(r, null, 2));
     });
   };
   $('pingWrong').onclick = function () {

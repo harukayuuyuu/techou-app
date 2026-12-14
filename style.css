@@ -1,0 +1,43 @@
+/* 手帳アプリ 接続確認ページ（Phase 0） */
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 12px; max-width: 720px; margin-inline: auto;
+  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+  background: #f7f6f1; color: #1f2a24; line-height: 1.6; font-size: 16px;
+}
+h1 { font-size: 20px; margin: 4px 0; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 14px 0 6px; }
+section { background: #fff; border: 1px solid #ddd8cc; border-radius: 10px; padding: 12px; margin: 12px 0; }
+label { display: block; margin: 6px 0; font-size: 14px; }
+label.inline { display: inline-block; margin-right: 12px; }
+label.check { display: flex; align-items: center; gap: 6px; }
+input[type=url], input[type=password], input[type=text], input[type=date] {
+  display: block; width: 100%; font-size: 16px; padding: 8px; border: 1px solid #bbb; border-radius: 6px; margin-top: 2px;
+}
+input[type=time], select { font-size: 16px; padding: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+button {
+  font-size: 16px; padding: 10px 14px; border: 0; border-radius: 8px; background: #2f6f4f; color: #fff; cursor: pointer;
+}
+button.sub { background: #e8e4d8; color: #1f2a24; }
+button.danger { background: #b42318; }
+button:disabled { opacity: .5; cursor: default; }
+button.mic { font-size: 20px; padding: 14px 24px; }
+button.mic.on { background: #b42318; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .7; } }
+.note { font-size: 13px; color: #555; margin: 4px 0; }
+.note.warn { background: #fff4e0; border-left: 4px solid #e8a33d; padding: 6px 8px; color: #5a3d00; }
+.msg { min-height: 1.4em; margin: 4px 0; font-size: 14px; }
+.ok { color: #1a7f37; } .ng { color: #b42318; }
+.out { background: #f3f3f0; border-radius: 6px; padding: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; margin: 6px 0 0; }
+.out:empty { display: none; }
+.info { font-size: 14px; padding-left: 20px; margin: 4px 0; }
+.heard { font-size: 20px; min-height: 1.5em; padding: 6px 0; }
+.heard .interim { color: #999; }
+.ev { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; margin: 4px 0; background: #f3f6f9; font-size: 14px; }
+.ev.test { background: #eef6ef; border: 1px dashed #2f6f4f; }
+.ev .t { white-space: nowrap; font-variant-numeric: tabular-nums; color: #444; }
+.ev .n { flex: 1; }
+.ev button { font-size: 13px; padding: 4px 8px; }
+.evhead { font-size: 13px; font-weight: bold; margin-top: 10px; }

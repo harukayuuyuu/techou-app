@@ -174,3 +174,5 @@ dialog p { overflow-wrap: anywhere; }
 .cam { width: 26px; height: 26px; flex: none; }
 .go { gap: 8px; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #1f5fa8; color: #fff; text-decoration: none; overflow-wrap: anywhere; }
 .go:hover { background: #184b86; }
+/* 開発用アカウントにつながっている印 */
+.test-mark { margin: -6px -8px 4px; padding: 2px 8px; text-align: center; font-size: 13px; background: #f6d58a; color: #4a3500; }

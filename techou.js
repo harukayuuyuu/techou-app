@@ -51,7 +51,7 @@
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
       if (!(r.api >= 9)) throw new Error(OLD_GAS);
-      loadedAt = Date.now(); prefs = r.settings; $('free').hidden = false;
+      loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; $('free').hidden = false;
       render(r); shown = key;
       $('day').classList.remove('loading');
     }).catch(function (e) {
@@ -140,7 +140,7 @@
 
     $('summary').textContent = '空き ' + Core.duration(total);
     var notes = (r.warnings || []).slice();
-    if (r.blocks === null) notes.push('ブロック用のカレンダー「手帳ブロック（テスト）」が見つかりません');
+    if (r.blocks === null) notes.push('動かせる予定を入れるカレンダー「手帳ブロック」が見つかりません');
     $('message').textContent = notes.join('\n');
 
     var d0 = line.dataset; d0.first = first; d0.last = last; d0.px = view.px; d0.from = r.date; d0.days = r.days;

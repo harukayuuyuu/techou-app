@@ -43,14 +43,15 @@
     $('prev').setAttribute('aria-label', week ? '前の週' : '前の日'); $('next').setAttribute('aria-label', week ? '次の週' : '次の日');
     $('message').textContent = '';
     if (shown !== key) clear();              // 別の日の予定を残さない
+    $('free').hidden = !prefs;
     if (!ready()) { $('summary').textContent = ''; openSettings(true); return; }
     var mine = ++request;
     $('day').classList.add('loading');
     $('summary').textContent = '読み込み中…';
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      if (!(r.api >= 5)) throw new Error(OLD_GAS);
-      loadedAt = Date.now(); prefs = r.settings;
+      if (!(r.api >= 6)) throw new Error(OLD_GAS);
+      loadedAt = Date.now(); prefs = r.settings; $('free').hidden = false;
       render(r); shown = key;
       $('day').classList.remove('loading');
     }).catch(function (e) {
@@ -78,6 +79,11 @@
     var a = Core.local(ev.start), b = Core.local(ev.end);
     return (a.date === b.date ? Core.hm(a.minute) + '–' + Core.hm(b.minute) : Core.dateLabel(a.date) + Core.hm(a.minute) + ' – ' + Core.dateLabel(b.date) + Core.hm(b.minute)) +
       '（' + Core.duration((Date.parse(ev.end) - Date.parse(ev.start)) / 60000) + '）';
+  }
+  function shortDate(d) { return Core.dateLabel(d).replace(/（.*/, ''); }
+  function allDayText(ev) {
+    var last = Core.addDays(ev.end, -1);
+    return last > ev.start ? '終日（' + shortDate(ev.start) + '〜' + shortDate(last) + '）' : '終日';
   }
   function category(ev) { return prefs.categories.filter(function (c) { return c.id === ev.mark.category; })[0]; }
   // 色相＝種類、濃さ＝マトリックス（要件 §4）
@@ -115,8 +121,10 @@
         press(b, function () { setView(false, m.date); });
       }
       m.allday.forEach(function (x) {
-        var chip = el('chip ' + (x.ev.free ? 'other' : x.kind), (x.kind === 'fixed' && !small ? '🔒' : '') + x.ev.title, head);
-        press(chip, function () { detail(x.ev, x.kind, '終日'); });
+        var pale = x.kind === 'other' || !!x.ev.free, no = pale ? 0 : Number(x.ev.mark.matrix) || 0;
+        var chip = el('chip ' + (pale ? 'other' : x.kind), (no ? MARK[no] : '') + (x.kind === 'fixed' && !small ? '🔒' : '') + x.ev.title, head);
+        if (!pale) paint(chip, x.ev);
+        press(chip, function () { detail(x.ev, x.kind, allDayText(x.ev)); });
       });
       var col = el('col', '', line);
       if (small) col.style.marginLeft = 'calc((100% - 22px) / 7 * ' + i + ')';
@@ -124,7 +132,7 @@
     });
     heads.hidden = !heads.querySelector('.chip, .date');
 
-    $('summary').textContent = '空き 合計 ' + Core.duration(total);
+    $('summary').textContent = '空き ' + Core.duration(total);
     var notes = (r.warnings || []).slice();
     if (r.blocks === null) notes.push('ブロック用のカレンダー「手帳ブロック（テスト）」が見つかりません');
     $('message').textContent = notes.join('\n');
@@ -264,16 +272,19 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor'].forEach(function (id) {
+  ['detail', 'editor', 'finder', 'sender'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
   function plain(html) { return new DOMParser().parseFromString(html.replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n'), 'text/html').body.textContent; }
   function hasTags(s) { return /<\/?[a-z][^>]*>/i.test(s); }
-  function remindText(r) {
+  function remindText(ev) {
+    var r = ev.reminders;
     if (!r || r.useDefault) return '通知：カレンダーのいつもの設定';
     if (!r.minutes.length) return '通知：なし';
-    return '通知：' + r.minutes.map(function (m) { return m % 1440 === 0 ? m / 1440 * 24 + '時間前' : m % 60 === 0 ? m / 60 + '時間前' : m + '分前'; }).join('・');
+    return '通知：' + r.minutes.map(function (m) {
+      if (ev.allDay) { var n = Math.ceil(m / 1440); return (n === 0 ? '当日' : n === 1 ? '前日' : n + '日前') + 'の' + Core.hm(n * 1440 - m); }   // 終日は0時から数える
+      return m % 1440 === 0 ? m / 1440 * 24 + '時間前' : m % 60 === 0 ? m / 60 + '時間前' : m + '分前'; }).join('・');
   }
 
   var open = null;   // いま詳しく見ている予定
@@ -286,9 +297,9 @@
       var c = category(ev);
       lines.push('種類：' + (c ? c.name : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
       if (kind === 'fixed' && ev.buffer === 'on' && !ev.free) lines.push('前後に移動・準備時間を' + prefs.buffer + '分ずつ');
-      lines.push(remindText(ev.reminders));
+      lines.push(remindText(ev));
     }
-    if (kind === 'block' && !ev.locked && !week) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
+    if (kind === 'block' && !ev.locked && !week && !ev.allDay) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
     if (ev.comment) lines.push('', hasTags(ev.comment) ? plain(ev.comment) : ev.comment);
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
@@ -305,6 +316,7 @@
   function confirmDelete(on) { $('dNormal').hidden = on; $('dConfirm').hidden = !on; }
   $('dClose').onclick = function () { $('detail').close(); };
   $('dEdit').onclick = function () { $('detail').close(); edit(open.ev, open.kind); };
+  $('dCopy').onclick = function () { $('detail').close(); edit(open.ev, open.kind === 'other' ? 'fixed' : open.kind, 0, 0, null, true); };
   $('dDelete').onclick = function () { confirmDelete(true); $('dNo').focus(); };
   $('dNo').onclick = function () { confirmDelete(false); };
   $('dYes').onclick = function () {
@@ -370,7 +382,9 @@
     $('eRuleNote').textContent = draft.ev || !rule ? '' : (rule === 'monthly' && Number(day.slice(8)) > 28 ? 'この日がない月には、予定が入りません。' : '') + '入れたあとに直せるのは、1日ずつです。全部の回をまとめて変えるときは Google カレンダーを使います。';
   }
   $('eRule').onchange = showRule;
-  $('eDate').addEventListener('change', function () { if (!draft.ev) fillRule(); });
+  $('eDate').addEventListener('change', function () { if (!draft.ev) fillRule(); fixEnd(); });
+  function fixEnd() { $('eEnd').min = $('eDate').value; if ($('eEnd').value < $('eDate').value) $('eEnd').value = $('eDate').value; }
+  $('eAll').onchange = function () { fixEnd(); showNote(); };
 
   function newId() {
     var a = new Uint8Array(16); crypto.getRandomValues(a);
@@ -378,43 +392,52 @@
   }
   function kindNow() { return $('eForm').elements.kind.value; }
   function showNote() {
-    var fixed = kindNow() === 'fixed', mine = !draft.ev || draft.ev.mark.app === 'techou';
+    var all = $('eAll').checked, fixed = kindNow() === 'fixed', mine = !draft.ev || draft.ev.mark.app === 'techou';
     var turn = !!draft.ev && kindNow() !== draft.kind;   // 固定⇔ブロックの切り替え
+    $('eTimes').hidden = all; $('eEndBox').hidden = !all;
     $('eRemindBox').hidden = !(fixed && !mine && !turn);
-    $('eBufferBox').hidden = !fixed;
-    $('eNote').textContent = !fixed ? (turn ? '動かせる予定に変えると、通知はなくなります。' : '動かせる予定には通知を付けません。') : mine || turn ? '通知が3つ付きます（24時間前・1時間前・15分前）。' : '';
+    $('eRemindText').textContent = (all ? '通知を前日の20:00にする。' : '通知を3つにする（24時間前・1時間前・15分前）。') + '今の通知と入れ替わります';
+    $('eBufferBox').hidden = !fixed || all;
+    $('eNote').textContent = !fixed ? (turn ? '動かせる予定に変えると、通知はなくなります。' : '動かせる予定には通知を付けません。') :
+      !(mine || turn) ? '' : all ? '通知が1つ付きます（前日の20:00）。' : '通知が3つ付きます（24時間前・1時間前・15分前）。';
   }
   $('eKind').onchange = function () {
     if (draft.ev) $('eBuffer').checked = kindNow() === draft.kind ? draft.was.buffer === 'on' : true;
     showNote();
   };
 
-  function edit(ev, kind, start, minutes, day) {
-    var at = ev ? Core.local(ev.start) : { date: day || date, minute: start };
-    var len = ev ? (Date.parse(ev.end) - Date.parse(ev.start)) / 60000 : minutes;
-    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, start: at.minute, len: len, comment: ev.comment, category: ev.mark.category, matrix: ev.mark.matrix, buffer: ev.buffer } };
+  // src：もとになる予定（無ければ新しい予定）。copy なら、src の中身を写した新しい予定を作る
+  function edit(src, kind, start, minutes, day, copy) {
+    var ev = copy ? null : src, all = !!src && src.allDay, mark = (src && src.mark) || {};
+    var at = src && !all ? Core.local(src.start) : { date: all ? src.start : day || date, minute: src ? 9 * 60 : start };
+    var len = src && !all ? (Date.parse(src.end) - Date.parse(src.start)) / 60000 : src ? 30 : minutes;
+    if (copy) { at.minute = Math.floor(at.minute / 15) * 15; len = Math.max(15, Math.min(1440, Math.ceil(len / 15) * 15)); }
+    var endDate = all ? Core.addDays(src.end, -1) : at.date, buffer = src ? src.buffer : 'on', comment = (src && src.comment) || '';
+    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, category: mark.category, matrix: mark.matrix, buffer: buffer } };
     var repeat = !!ev && ev.repeat;
-    $('eHead').textContent = repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
-    $('eRepeat').hidden = !repeat; $('eKind').hidden = repeat;   // 1回分だけをほかのカレンダーへは移せない
-    $('eTitle').value = ev ? ev.title : '';
+    $('eHead').textContent = copy ? '予定を複製' : repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
+    $('eLead').textContent = copy ? '日付や時間を変えて保存してください。もとの予定はそのまま残ります。' : repeat ? '🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。' : '';
+    $('eKind').hidden = repeat;              // 1回分だけをほかのカレンダーへは移せない
+    $('eTitle').value = src ? src.title : '';
     $('eCat').textContent = ''; option($('eCat'), '', 'なし');
     prefs.categories.forEach(function (c) { option($('eCat'), c.id, c.name); });
-    if (ev && ev.mark.category && !category(ev)) option($('eCat'), ev.mark.category, '（消した種類）');
-    $('eCat').value = ev ? ev.mark.category : '';
+    if (src && mark.category && !category(src)) option($('eCat'), mark.category, '（消した種類）');
+    $('eCat').value = mark.category || '';
     $('eMatrix').textContent = ''; MATRIX.forEach(function (t, i) { option($('eMatrix'), i || '', t); });
-    $('eMatrix').value = ev ? ev.mark.matrix : '';
-    $('eBuffer').checked = ev ? ev.buffer === 'on' : true;
+    $('eMatrix').value = mark.matrix || '';
+    $('eBuffer').checked = buffer === 'on';
     $('eBufferText').textContent = '前後に移動・準備時間を' + prefs.buffer + '分ずつ取る';
     $('eForm').elements.kind.value = kind;
-    $('eDate').value = at.date; fillStart(at.minute); fillLength(len);
-    var rich = !!ev && hasTags(ev.comment);
-    $('eComment').value = ev ? (rich ? plain(ev.comment) : ev.comment) : '';
-    $('eComment').readOnly = rich; $('eCommentNote').hidden = !rich;
+    $('eAll').checked = all; $('eAllBox').hidden = !!ev;   // 時刻あり⇔終日は、あとから入れ替えられない
+    $('eDate').value = at.date; $('eEnd').value = endDate; fixEnd(); fillStart(at.minute); fillLength(len);
+    var rich = hasTags(comment);
+    $('eComment').value = rich ? plain(comment) : comment;
+    $('eComment').readOnly = rich && !!ev; $('eCommentNote').hidden = !(rich && ev);
     $('eRemind').checked = false; $('eError').textContent = '';
     $('eRuleBox').hidden = !!ev; $('eRule').textContent = ''; $('eUntil').value = ''; fillRule();
     showNote();
-    $('editor').showModal();
-    if (!ev) $('eTitle').focus();
+    $('editor').showModal(); $('editor').scrollTop = 0;
+    if (copy) $('eDate').focus(); else if (!ev) $('eTitle').focus();
   }
   $('eCancel').onclick = function () { $('editor').close(); };
 
@@ -423,9 +446,10 @@
     if ($('editor').dataset.busy) return;
     var title = $('eTitle').value.trim(), start = Number($('eStart').value), len = Number($('eLen').value);
     if (!title) { $('eError').textContent = '名前を入れてください'; $('eTitle').focus(); return; }
+    var all = $('eAll').checked, endDay = $('eEnd').value || $('eDate').value;
     var day = $('eDate').value, comment = $('eComment').value, was = draft.was;
     var body = { kind: was ? draft.kind : kindNow(), id: draft.id };
-    var extra = { category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && $('eBuffer').checked ? 'on' : 'off' };
+    var extra = { category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && !all && $('eBuffer').checked ? 'on' : 'off' };
     Object.keys(extra).forEach(function (k) { if (!was || extra[k] !== was[k]) body[k] = extra[k]; });
     if (was && kindNow() !== draft.kind) body.toKind = kindNow();
     if (was) {                               // 変えた項目だけを送る
@@ -439,7 +463,10 @@
         body.repeat = $('eRule').value; body.until = $('eUntil').value;
       }
     }
-    if (!was || day !== was.date || start !== was.start || len !== was.len) {
+    if (all) {
+      if (endDay < day) { $('eError').textContent = '終わりの日は、始まりの日より後にしてください'; return; }
+      if (!was || day !== was.date || endDay !== was.endDate) { body.allDay = true; body.date = day; body.endDate = endDay; }
+    } else if (!was || day !== was.date || start !== was.start || len !== was.len) {
       if ((start % 15 && !(was && start === was.start)) || (len % 15 && !(was && len === was.len))) { $('eError').textContent = '日時を変えるときは、開始と長さを15分単位で選んでください'; return; }
       body.date = day; body.time = ('0' + Core.hm(start)).slice(-5); body.minutes = len;
     }
@@ -461,6 +488,74 @@
     var n = Core.now(), start = date === n.date ? Math.min(Math.ceil(n.minute / 15) * 15, 1425) : 9 * 60;
     edit(null, 'block', start, 30);
   };
+
+  /* ---------- 探す ---------- */
+  $('find').onclick = function () {
+    if (!ready()) { openSettings(true); return; }
+    $('fMsg').textContent = ''; $('finder').showModal(); $('fWord').select();
+  };
+  $('fClose').onclick = function () { $('finder').close(); };
+  $('fForm').onsubmit = function (e) {
+    e.preventDefault();
+    var q = $('fWord').value.trim();
+    if ($('finder').dataset.busy) return;
+    $('fList').textContent = '';
+    if (!q) { $('fMsg').textContent = '探す言葉を入れてください'; return; }
+    working($('finder'), true); $('fMsg').textContent = ''; el('note', '探しています…', $('fList'));
+    ask('searchEvents', { q: q }).then(function (r) {
+      $('fList').textContent = '';
+      found('これからの予定', r.coming); found('これまでの予定', r.past);
+      if (!r.coming.length && !r.past.length) el('note', '「' + q + '」は見つかりませんでした。', $('fList'));
+      if (r.more) el('note', '多いので、近いものから50件ずつ出しています。言葉を足すと絞れます。', $('fList'));
+    }).catch(function (err) { $('fList').textContent = ''; $('fMsg').textContent = '探せませんでした：' + explain(err); })
+      .then(function () { working($('finder'), false); });
+  };
+  function found(head, list) {
+    if (!list.length) return;
+    el('fhead', head + '（' + list.length + '件）', $('fList'));
+    list.forEach(function (x) {
+      var at = x.allDay ? { date: x.start } : Core.local(x.start), year = at.date.slice(0, 4);
+      var b = el('hit', '', $('fList'));
+      el('hwhen', (year === Core.now().date.slice(0, 4) ? '' : year + '年') + Core.dateLabel(at.date) + ' ' + (x.allDay ? '終日' : Core.hm(at.minute)), b);
+      el('hname', (x.kind === 'fixed' ? '🔒' : '') + (x.repeat ? '🔁' : '') + x.title, b);
+      press(b, function () { $('finder').close(); setView(false, at.date); });
+    });
+  }
+
+  /* ---------- 空いている時間を文章にする ---------- */
+  var weekData = null, writing = 0;
+  [[1, 'この日だけ'], [3, '3日分'], [5, '5日分'], [7, '7日分']].forEach(function (x) { option($('sDays'), x[0], x[1]); });
+  [[15, '15分'], [30, '30分'], [60, '1時間'], [90, '1時間30分'], [120, '2時間'], [180, '3時間']].forEach(function (x) { option($('sMin'), x[0], x[1] + '以上'); });
+  $('sDays').value = 7; $('sMin').value = 60;
+  $('sShare').hidden = !navigator.share;
+  $('free').onclick = function () {
+    var today = Core.now().date, first = week ? Core.weekStart(date) : date;
+    $('sFrom').min = today; $('sFrom').value = first < today ? today : first;
+    weekData = null; $('sender').showModal(); write();
+  };
+  function write() {
+    var from = $('sFrom').value, mine = ++writing; if (!from) return;
+    $('sMsg').textContent = '';
+    if (weekData && weekData.date === from) { fillText(); return; }
+    $('sText').value = '調べています…'; $('sCopy').disabled = $('sShare').disabled = true;
+    ask('getWeek', { date: from }).then(function (r) {
+      if (mine !== writing) return;
+      weekData = r; fillText();
+    }).catch(function (e) { if (mine === writing) { $('sText').value = ''; $('sMsg').textContent = '調べられませんでした：' + explain(e); } });
+  }
+  function fillText() {
+    var t = Core.freeText(weekData, weekData.date, Number($('sDays').value), weekData.settings, { min: Number($('sMin').value), skipWeekend: $('sSkip').checked, now: Core.now() });
+    $('sText').value = t; $('sMsg').textContent = t ? '' : 'この条件に合う空きがありません。日数や長さを変えてください';
+    $('sCopy').disabled = $('sShare').disabled = !t;
+  }
+  ['sFrom', 'sDays', 'sMin', 'sSkip'].forEach(function (id) { $(id).onchange = write; });
+  $('sClose').onclick = function () { $('sender').close(); };
+  $('sCopy').onclick = function () {
+    function done() { $('sCopy').textContent = 'コピーしました'; setTimeout(function () { $('sCopy').textContent = 'コピー'; }, 2000); }
+    function byHand() { $('sText').select(); if (document.execCommand('copy')) done(); else $('sMsg').textContent = 'コピーできませんでした。文章を長押しして選び、コピーしてください'; }
+    if (navigator.clipboard) navigator.clipboard.writeText($('sText').value).then(done, byHand); else byHand();
+  };
+  $('sShare').onclick = function () { navigator.share({ text: $('sText').value }).catch(function () { /* やめたとき */ }); };
 
   function drawNow() {
     var line = $('timeline'), old = line.querySelector('.now'), n = Core.now(), d = line.dataset;

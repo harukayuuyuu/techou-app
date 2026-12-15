@@ -16,6 +16,7 @@
     <button id="prev" aria-label="前の日">‹</button>
     <label class="day"><span id="label"></span><input id="date" type="date" aria-label="日付を選ぶ"></label>
     <button id="next" aria-label="次の日">›</button>
+    <button id="find" aria-label="予定を探す">🔍</button>
     <button id="reload" aria-label="読み直す">↻</button>
     <button id="gear" aria-label="設定" aria-expanded="false">⚙</button>
   </div>
@@ -24,6 +25,7 @@
       <button id="toDay" aria-pressed="true">日</button><button id="toWeek" aria-pressed="false">週</button>
     </div>
     <p id="summary" class="summary" role="status"></p>
+    <button id="free" class="text" hidden>空きを送る</button>
     <button id="today" class="text">今日</button>
   </div>
 </header>
@@ -74,6 +76,7 @@
   <div id="dNormal" class="row">
     <button id="dEdit" class="main">直す</button>
     <button id="dDelete" class="text danger">消す</button>
+    <button id="dCopy" class="text">複製</button>
     <button id="dClose" class="text">閉じる</button>
   </div>
   <div id="dConfirm" hidden>
@@ -89,15 +92,19 @@
 <dialog id="editor" aria-labelledby="eHead">
   <form id="eForm">
     <h2 id="eHead"></h2>
-    <p id="eRepeat" class="note" hidden>🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。</p>
+    <p id="eLead" class="note"></p>
     <label>名前<input id="eTitle" type="text" maxlength="200" autocomplete="off"></label>
     <fieldset id="eKind">
       <legend>動かせるか</legend>
       <label><input type="radio" name="kind" value="block"> 動かせる予定</label>
       <label><input type="radio" name="kind" value="fixed"> 🔒 動かせない予定</label>
     </fieldset>
-    <label>日付<input id="eDate" type="date" required></label>
-    <div class="pair">
+    <label id="eAllBox" class="check"><input id="eAll" type="checkbox"> 終日（時刻を決めない）</label>
+    <div class="pair even">
+      <label>日付<input id="eDate" type="date" required></label>
+      <label id="eEndBox">終わりの日<input id="eEnd" type="date"></label>
+    </div>
+    <div id="eTimes" class="pair">
       <label>開始<select id="eStart"></select></label>
       <label>長さ<select id="eLen"></select></label>
     </div>
@@ -113,7 +120,7 @@
     <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="2" maxlength="4000"></textarea></label>
     <p id="eCommentNote" class="note" hidden>文字の飾りやリンクが入っているので、コメントは Google カレンダーで直してください。</p>
     <label id="eBufferBox" class="check"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
-    <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> 通知を3つにする（24時間前・1時間前・15分前）。今の通知と入れ替わります</label>
+    <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> <span id="eRemindText"></span></label>
     <p id="eNote" class="note"></p>
     <p id="eError" class="error" role="alert"></p>
     <div class="row">
@@ -121,6 +128,38 @@
       <button id="eCancel" class="text" type="button">やめる</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="finder" aria-labelledby="fHead">
+  <h2 id="fHead">予定を探す</h2>
+  <form id="fForm" class="line-form">
+    <input id="fWord" type="search" maxlength="100" autocomplete="off" aria-label="探す言葉">
+    <button class="main" type="submit">探す</button>
+  </form>
+  <p class="note">前後1年の予定の、名前とコメントから探します。</p>
+  <p id="fMsg" class="error" role="alert"></p>
+  <div id="fList"></div>
+  <button id="fClose" class="text" type="button">閉じる</button>
+</dialog>
+
+<dialog id="sender" aria-labelledby="sHead">
+  <h2 id="sHead">空いている時間を文章にする</h2>
+  <div class="pair even">
+    <label>いつから<input id="sFrom" type="date"></label>
+    <label>何日分<select id="sDays"></select></label>
+  </div>
+  <div class="pair even">
+    <label>何分以上の空き<select id="sMin"></select></label>
+    <label class="check"><input id="sSkip" type="checkbox"> 土日をのぞく</label>
+  </div>
+  <label>送る文章（直せます）<textarea id="sText" rows="8"></textarea></label>
+  <p class="note">予定の名前は入りません。動かせる予定が入っている時間も、空きに数えません。</p>
+  <p id="sMsg" class="error" role="alert"></p>
+  <div class="row">
+    <button id="sCopy" class="main" type="button">コピー</button>
+    <button id="sShare" class="text" type="button">送る</button>
+    <button id="sClose" class="text" type="button">閉じる</button>
+  </div>
 </dialog>
 
 <script src="core.js"></script>

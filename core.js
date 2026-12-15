@@ -91,5 +91,20 @@ var Core = (function () {
     return m;
   }
 
-  return { span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  // 空いている時間を、そのまま送れる文章にする。予定の名前は入れない
+  //   o：min＝最短の長さ（分）、skipWeekend＝土日をのぞく、now＝今（過ぎた時間は書かない）
+  function freeText(r, from, count, set, o) {
+    var lines = [];
+    for (var i = 0; i < count; i++) {
+      var d = addDays(from, i), wd = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (d < o.now.date || (o.skipWeekend && (wd === 0 || wd === 6))) continue;
+      var list = dayModel(r, d, set).gaps.map(function (g) {
+        return { start: d === o.now.date ? Math.max(g.start, Math.ceil(o.now.minute / STEP) * STEP) : g.start, end: g.end };
+      }).filter(function (g) { return g.end - g.start >= o.min; });
+      if (list.length) lines.push(dateLabel(d) + ' ' + list.map(function (g) { return hm(g.start) + '〜' + hm(g.end); }).join('、'));
+    }
+    return lines.length ? '次の時間が空いています。\n' + lines.join('\n') : '';
+  }
+
+  return { freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

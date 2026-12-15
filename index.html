@@ -111,7 +111,11 @@
     </div>
     <div id="eRuleBox" class="pair">
       <label>繰り返し<select id="eRule"></select></label>
-      <label id="eUntilBox">いつまで（空なら、ずっと）<input id="eUntil" type="date"></label>
+      <label id="eUntilBox">いつまで（空＝ずっと）<input id="eUntil" type="date"></label>
+    </div>
+    <div id="eWeekBox">
+      <label>何週間ごと<select id="eEvery"></select></label>
+      <div id="eDays" class="days" role="group" aria-label="繰り返す曜日"></div>
     </div>
     <p id="eRuleNote" class="note"></p>
     <div class="pair">

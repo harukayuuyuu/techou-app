@@ -50,7 +50,7 @@
     $('summary').textContent = '読み込み中…';
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      if (!(r.api >= 7)) throw new Error(OLD_GAS);
+      if (!(r.api >= 8)) throw new Error(OLD_GAS);
       loadedAt = Date.now(); prefs = r.settings; $('free').hidden = false;
       render(r); shown = key;
       $('day').classList.remove('loading');
@@ -368,20 +368,47 @@
   $('eStart').onchange = function () { fillLength(Number($('eLen').value)); };
 
   // 繰り返し（新しく入れるときだけ）。選んだ日付に合わせて、曜日と日を書く
+  var WD = '日月火水木金土'.split('');
+  function monthEnd(day) { return new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10); }
+  [1, 2, 3, 4].forEach(function (n) { option($('eEvery'), n, n === 1 ? '毎週' : n + '週間ごと'); });
+  WD.forEach(function (w, i) {
+    var l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.value = i; l.appendChild(c); l.appendChild(document.createTextNode(w)); $('eDays').appendChild(l);
+    c.onchange = showRule;
+  });
+  function dayBoxes() { return Array.prototype.slice.call($('eDays').querySelectorAll('input')); }
+  var forced = -1;                           // 始まりの日の曜日（外せない）
+
   function fillRule() {
-    var day = $('eDate').value || date, keepRule = $('eRule').value, wd = Core.dateLabel(day).slice(-2, -1), weekend = wd === '土' || wd === '日';
+    var day = $('eDate').value || date, keepRule = $('eRule').value, w = new Date(day + 'T00:00:00Z').getUTCDay(), dom = Number(day.slice(8));
+    var rules = [['', 'しない'], ['daily', '毎日']];
+    if (w > 0 && w < 6) rules.push(['weekdays', '平日（月〜金）']);
+    rules.push(['weekly', '週ごと（曜日）'], ['monthly', '毎月 ' + dom + '日'], ['monthNth', '毎月 第' + Math.ceil(dom / 7) + WD[w] + '曜']);
+    if (dom + 7 > Number(monthEnd(day).slice(8))) rules.push(['monthLastWd', '毎月 最後の' + WD[w] + '曜']);
+    rules.push(['monthLast', '毎月 最後の日'], ['yearly', '毎年 ' + shortDate(day)]);
     $('eRule').textContent = '';
-    option($('eRule'), '', 'しない'); option($('eRule'), 'daily', '毎日');
-    if (!weekend) option($('eRule'), 'weekdays', '平日（月〜金）');
-    option($('eRule'), 'weekly', '毎週 ' + wd + '曜'); option($('eRule'), 'biweekly', '2週間ごと ' + wd + '曜'); option($('eRule'), 'monthly', '毎月 ' + Number(day.slice(8)) + '日');
+    rules.forEach(function (x) { option($('eRule'), x[0], x[1]); });
     $('eRule').value = keepRule; if ($('eRule').selectedIndex < 0) $('eRule').value = '';
+    // 始まりの日の曜日は必ず入れる。日付を変えたら、前の曜日は外す
+    dayBoxes().forEach(function (c, i) { if (i === forced && i !== w) c.checked = false; if (i === w) c.checked = true; c.disabled = i === w; });
+    forced = w;
     showRule();
   }
   function showRule() {
-    var rule = $('eRule').value, day = $('eDate').value;
+    var rule = $('eRule').value, day = $('eDate').value, dom = Number(day.slice(8)), note = '';
+    if (rule === 'monthLast' && day && day !== monthEnd(day)) {   // 始まりの日を、その月の最後の日に合わせる
+      $('eDate').value = monthEnd(day); fixEnd(); fillRule(); return;
+    }
     $('eUntilBox').hidden = !rule; $('eUntil').min = day;
-    $('eRuleNote').textContent = draft.ev || !rule ? '' : (rule === 'monthly' && Number(day.slice(8)) > 28 ? 'この日がない月には、予定が入りません。' : '') + '入れたあとに直せるのは、1日ずつです。全部の回をまとめて変えるときは Google カレンダーを使います。';
+    $('eWeekBox').hidden = rule !== 'weekly' || !!draft.ev;
+    if (rule === 'weekly') note = $('eEvery').selectedOptions[0].text + '、' + dayBoxes().filter(function (c) { return c.checked; }).map(function (c) { return WD[c.value]; }).join('・') + '曜日に入ります。';
+    if (rule === 'monthly' && dom > 28) note = 'この日がない月には、予定が入りません。';
+    if (rule === 'monthNth' && dom > 28) note = '第5' + WD[new Date(day + 'T00:00:00Z').getUTCDay()] + '曜がない月には、予定が入りません。';
+    if (rule === 'monthLast') note = '日付を、月の最後の日に合わせました。';
+    if (rule === 'yearly' && day.slice(5) === '02-29') note = '2月29日がある年だけに入ります。';
+    $('eRuleNote').textContent = draft.ev || !rule ? '' : note + '入れたあとに直せるのは、1日ずつです。全部の回をまとめて変えるときは Google カレンダーを使います。';
   }
+  $('eEvery').onchange = showRule;
   $('eRule').onchange = showRule;
   $('eDate').addEventListener('change', function () { if (!draft.ev) fillRule(); fixEnd(); });
   function fixEnd() { $('eEnd').min = $('eDate').value; if ($('eEnd').value < $('eDate').value) $('eEnd').value = $('eDate').value; }
@@ -435,7 +462,8 @@
     $('eComment').value = rich ? plain(comment) : comment;
     $('eComment').readOnly = rich && !!ev; $('eCommentNote').hidden = !(rich && ev);
     $('eRemind').checked = false; $('eError').textContent = '';
-    $('eRuleBox').hidden = !!ev; $('eRule').textContent = ''; $('eUntil').value = ''; fillRule();
+    $('eRuleBox').hidden = !!ev; $('eRule').textContent = ''; $('eUntil').value = '';
+    $('eEvery').value = 1; dayBoxes().forEach(function (c) { c.checked = false; }); fillRule();
     showNote();
     $('editor').showModal(); $('editor').scrollTop = 0;
     if (copy) $('eDate').focus(); else if (!ev) $('eTitle').focus();
@@ -462,6 +490,10 @@
       if ($('eRule').value) {
         if ($('eUntil').value && $('eUntil').value < day) { $('eError').textContent = '「いつまで」は、始まりの日より後にしてください'; return; }
         body.repeat = $('eRule').value; body.until = $('eUntil').value;
+        if (body.repeat === 'weekly') {
+          body.every = Number($('eEvery').value);
+          body.days = dayBoxes().filter(function (c) { return c.checked; }).map(function (c) { return Number(c.value); });
+        }
       }
     }
     if (all) {

@@ -171,5 +171,6 @@ dialog p { overflow-wrap: anywhere; }
 #dComment { border-top: 1px solid var(--line); padding-top: 10px; white-space: pre-wrap; }
 #dComment a { color: #1f5fa8; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
-.go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #1f5fa8; color: #fff; text-decoration: none; overflow-wrap: anywhere; }
+.cam { width: 26px; height: 26px; flex: none; }
+.go { gap: 8px; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #1f5fa8; color: #fff; text-decoration: none; overflow-wrap: anywhere; }
 .go:hover { background: #184b86; }

@@ -115,7 +115,8 @@ var Core = (function () {
       var url = m[0].replace(/["'<>].*$/, '').replace(/[.,;:!?)\]}]+$/, ''), u;
       try { u = new URL(url); } catch (e) { continue; }
       if (m.index > at) out.push({ text: text.slice(at, m.index) });
-      out.push({ text: url, url: u.href, label: linkLabel(u) });
+      var label = linkLabel(u);
+      out.push({ text: url, url: u.href, label: label, video: /^(Zoom|Meet|Teams) /.test(label) });   // video：カメラのマークを付ける
       at = m.index + url.length; re.lastIndex = at;
     }
     if (at < text.length) out.push({ text: text.slice(at) });
@@ -125,9 +126,9 @@ var Core = (function () {
   function linkLabel(u) {
     var h = u.hostname.toLowerCase();
     function is(d) { return h === d || h.slice(-d.length - 1) === '.' + d; }
-    if (is('zoom.us')) return '🎥 Zoom を開く';
-    if (h === 'meet.google.com') return '🎥 Meet を開く';
-    if (h === 'teams.microsoft.com' || h === 'teams.live.com') return '🎥 Teams を開く';
+    if (is('zoom.us')) return 'Zoom を開く';
+    if (h === 'meet.google.com') return 'Meet を開く';
+    if (h === 'teams.microsoft.com' || h === 'teams.live.com') return 'Teams を開く';
     if (h === 'maps.app.goo.gl' || /^maps\.google\.(com|co\.jp)$/.test(h) || (/^(www\.)?google\.(com|co\.jp)$/.test(h) && /^\/maps(\/|$)/.test(u.pathname)) || (h === 'goo.gl' && /^\/maps\//.test(u.pathname))) return '🗺 地図を開く';
     return '🔗 ' + h + ' を開く';
   }

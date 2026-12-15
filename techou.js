@@ -296,6 +296,17 @@
     if (cls) a.className = cls;
     return a;
   }
+  // ビデオ会議のマーク（白い四角に青いカメラ）
+  function camera() {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 26 26'); svg.setAttribute('class', 'cam'); svg.setAttribute('aria-hidden', 'true');
+    [['rect', { width: 26, height: 26, rx: 7, fill: '#fff' }], ['rect', { x: 5, y: 8.5, width: 10, height: 9, rx: 2.2, fill: '#1f5fa8' }], ['path', { d: 'M16.2 12 21 9.2v7.6L16.2 14z', fill: '#1f5fa8' }]].forEach(function (p) {
+      var n = document.createElementNS(ns, p[0]);
+      Object.keys(p[1]).forEach(function (k) { n.setAttribute(k, p[1][k]); });
+      svg.appendChild(n);
+    });
+    return svg;
+  }
   // コメントの中のリンクを押せるようにし、上に大きなボタンも並べる（同じ行き先は1つ、5つまで）
   function showComment(text) {
     var box = $('dComment'), top = $('dLinks'), seen = {};
@@ -303,7 +314,11 @@
     Core.links(text).forEach(function (x) {
       if (!x.url) { box.appendChild(document.createTextNode(x.text)); return; }
       box.appendChild(anchor(x, x.text));
-      if (!seen[x.url] && top.children.length < 5) top.appendChild(anchor(x, x.label, 'go'));
+      if (!seen[x.url] && top.children.length < 5) {
+        var b = anchor(x, x.label, 'go');
+        if (x.video) b.insertBefore(camera(), b.firstChild);
+        top.appendChild(b);
+      }
       seen[x.url] = true;
     });
     top.hidden = !top.children.length;

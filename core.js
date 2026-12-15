@@ -133,5 +133,17 @@ var Core = (function () {
     return '🔗 ' + h + ' を開く';
   }
 
-  return { links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  // コメントの中から、通知で開きたいリンクを1つ選ぶ。ビデオ会議 → 地図 → そのほか の順
+  function mainLink(text) {
+    var all = links(text).filter(function (x) { return x.url; });
+    return (all.filter(function (x) { return x.video; })[0] || all.filter(function (x) { return /地図/.test(x.label); })[0] || all[0] || { url: '' }).url;
+  }
+  // 場所の欄 → ボタンにするリンク。住所や店の名前なら、地図で探すリンクにする
+  function placeLinks(place) {
+    if (!place) return [];
+    var all = links(place).filter(function (x) { return x.url; });
+    return all.length ? all : [{ text: place, url: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place), label: '🗺 地図を開く', video: false }];
+  }
+
+  return { mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

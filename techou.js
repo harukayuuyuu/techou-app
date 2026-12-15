@@ -50,7 +50,7 @@
     $('summary').textContent = '読み込み中…';
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      if (!(r.api >= 8)) throw new Error(OLD_GAS);
+      if (!(r.api >= 9)) throw new Error(OLD_GAS);
       loadedAt = Date.now(); prefs = r.settings; $('free').hidden = false;
       render(r); shown = key;
       $('day').classList.remove('loading');
@@ -308,18 +308,21 @@
     return svg;
   }
   // コメントの中のリンクを押せるようにし、上に大きなボタンも並べる（同じ行き先は1つ、5つまで）
-  function showComment(text) {
+  function showComment(text, place) {
     var box = $('dComment'), top = $('dLinks'), seen = {};
     box.textContent = top.textContent = ''; box.hidden = !text;
-    Core.links(text).forEach(function (x) {
-      if (!x.url) { box.appendChild(document.createTextNode(x.text)); return; }
-      box.appendChild(anchor(x, x.text));
+    function button(x) {
       if (!seen[x.url] && top.children.length < 5) {
         var b = anchor(x, x.label, 'go');
         if (x.video) b.insertBefore(camera(), b.firstChild);
         top.appendChild(b);
       }
       seen[x.url] = true;
+    }
+    Core.placeLinks(place).forEach(button);
+    Core.links(text).forEach(function (x) {
+      if (!x.url) { box.appendChild(document.createTextNode(x.text)); return; }
+      box.appendChild(anchor(x, x.text)); button(x);
     });
     top.hidden = !top.children.length;
   }
@@ -346,12 +349,13 @@
       lines.push(remindText(ev));
     }
     if (kind === 'block' && !ev.locked && !week && !ev.allDay) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
+    if (ev.location && !Core.mainLink(ev.location)) lines.push('場所：' + ev.location);
     if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
     $('dText').textContent = lines.join('\n');
-    showComment(ev.comment ? (hasTags(ev.comment) ? plain(ev.comment) : ev.comment) : '');
+    showComment(ev.comment ? (hasTags(ev.comment) ? plain(ev.comment) : ev.comment) : '', ev.location);
     $('dError').textContent = '';
     $('dEdit').hidden = $('dDelete').hidden = kind === 'other' || !!ev.locked;
     $('dEdit').textContent = ev.repeat ? 'この日だけ直す' : '直す';
@@ -464,6 +468,13 @@
     var a = new Uint8Array(16); crypto.getRandomValues(a);
     return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
+  // コメントにリンクを貼ったら「場所・リンク」にも入れる。自分で書きかえた場所は、そのままにする
+  var autoPlace = '';
+  $('eComment').addEventListener('input', function () {
+    var link = Core.mainLink(this.value);
+    if ($('ePlace').value === autoPlace) $('ePlace').value = link;
+    autoPlace = link;
+  });
   function kindNow() { return $('eForm').elements.kind.value; }
   function showNote() {
     var all = $('eAll').checked, fixed = kindNow() === 'fixed', mine = !draft.ev || draft.ev.mark.app === 'techou';
@@ -487,7 +498,7 @@
     var len = src && !all ? (Date.parse(src.end) - Date.parse(src.start)) / 60000 : src ? 30 : minutes;
     if (copy) { at.minute = Math.floor(at.minute / 15) * 15; len = Math.max(15, Math.min(1440, Math.ceil(len / 15) * 15)); }
     var endDate = all ? Core.addDays(src.end, -1) : at.date, buffer = src ? src.buffer : 'on', comment = (src && src.comment) || '';
-    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, category: mark.category, matrix: mark.matrix, buffer: buffer, away: ev.away } };
+    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, location: ev.location || '', category: mark.category, matrix: mark.matrix, buffer: buffer, away: ev.away } };
     var repeat = !!ev && ev.repeat;
     $('eHead').textContent = copy ? '予定を複製' : repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
     $('eLead').textContent = copy ? '日付や時間を変えて保存してください。もとの予定はそのまま残ります。' : repeat ? '🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。' : '';
@@ -506,6 +517,8 @@
     $('eDate').value = at.date; $('eEnd').value = endDate; fixEnd(); fillStart(at.minute); fillLength(len);
     var rich = hasTags(comment);
     $('eComment').value = rich ? plain(comment) : comment;
+    $('ePlace').value = (src && src.location) || ''; autoPlace = Core.mainLink($('eComment').value);
+    if (!$('ePlace').value) $('ePlace').value = autoPlace;   // 前に入れた予定も、直して保存すれば通知から開けるようになる
     $('eComment').readOnly = rich && !!ev; $('eCommentNote').hidden = !(rich && ev);
     $('eRemind').checked = false; $('eError').textContent = '';
     $('eRuleBox').hidden = !!ev; $('eRule').textContent = ''; $('eUntil').value = '';
@@ -524,7 +537,7 @@
     var all = $('eAll').checked, endDay = $('eEnd').value || $('eDate').value;
     var day = $('eDate').value, comment = $('eComment').value, was = draft.was;
     var body = { kind: was ? draft.kind : kindNow(), id: draft.id };
-    var extra = { category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && !all && $('eBuffer').checked ? 'on' : 'off', away: all && $('eAway').checked ? 'on' : 'off' };
+    var extra = { location: $('ePlace').value.trim(), category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && !all && $('eBuffer').checked ? 'on' : 'off', away: all && $('eAway').checked ? 'on' : 'off' };
     Object.keys(extra).forEach(function (k) { if (!was || extra[k] !== was[k]) body[k] = extra[k]; });
     if (was && kindNow() !== draft.kind) body.toKind = kindNow();
     if (was) {                               // 変えた項目だけを送る

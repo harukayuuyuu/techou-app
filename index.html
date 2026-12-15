@@ -36,6 +36,7 @@
     <h2>種類と色</h2>
     <div id="cats"></div>
     <button id="catAdd" class="text">＋ 種類を増やす</button>
+    <p>「自動で付ける言葉」に「外来、会議」のように書くと、名前にその言葉が入っている予定が、自動でその色になります。「、」で区切ります。カレンダーの予定は書きかえません。予定ごとに選んだ種類があれば、そちらを使います。</p>
     <p>種類を消しても、予定は消えません。その予定は「種類なし」の灰色になります。</p>
     <h2>空き時間</h2>
     <div class="line">
@@ -43,6 +44,9 @@
       <label>数え終わり<select id="pTo"></select></label>
       <label>移動・準備時間<select id="pBuffer"></select></label>
     </div>
+    <h2>事業家アプリ</h2>
+    <label>「次は、誰に届ける？」の URL（/exec で終わる）。事業の予定から開けるようになります
+      <input id="pBiz" type="url" autocomplete="off" spellcheck="false"></label>
     <p id="prefMsg" class="error" role="alert"></p>
     <button id="prefSave" class="main">設定を保存</button>
     <hr>

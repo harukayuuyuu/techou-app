@@ -91,7 +91,11 @@
     var last = Core.addDays(ev.end, -1);
     return last > ev.start ? '終日（' + shortDate(ev.start) + '〜' + shortDate(last) + '）' : '終日';
   }
-  function category(ev) { return prefs.categories.filter(function (c) { return c.id === ev.mark.category; })[0]; }
+  // 予定ごとに選んだ種類が先。選んでいなければ、名前の言葉から自動で決める。none は「自動で付けない」
+  function category(ev) {
+    if (ev.mark.category) return prefs.categories.filter(function (c) { return c.id === ev.mark.category; })[0];
+    return ev.biz ? undefined : Core.autoCategory(ev.title, prefs.categories) || undefined;
+  }
   // 色相＝種類、濃さ＝マトリックス（要件 §4）
   function paint(node, ev) {
     var c = category(ev);
@@ -175,15 +179,15 @@
         var span = Core.hm(x.real.start) + '–' + Core.hm(x.real.end);
         if (!pale) paint(n, x.ev);
         if (view.small) {
-          n.textContent = pale ? '' : (mark && mark !== 2 ? MARK[mark] : '') + x.ev.title;   // 週では②は⭐だけ
+          n.textContent = pale ? '' : (x.clash.length ? '⚠️' : '') + (mark && mark !== 2 ? MARK[mark] : '') + x.ev.title;   // 週では②は⭐だけ
         } else {
-          if (!pale) { var k = document.createElement('i'); k.textContent = MARK[mark]; n.appendChild(k); }
-          var time = document.createElement('time'); time.textContent = span; n.appendChild(time);
+          if (!pale) { var k = document.createElement('i'); k.textContent = (x.clash.length ? '⚠️' : '') + MARK[mark]; n.appendChild(k); }
+          var time = document.createElement('time'); time.textContent = x.lanes > 1 && tall < 44 ? Core.hm(x.real.start) : span; n.appendChild(time);   // 重なって細いときは開始だけ
           n.appendChild(document.createTextNode((x.kind === 'fixed' ? '🔒' : '') + x.ev.title));
         }
         if (!pale) star(n, mark);
-        n.setAttribute('aria-label', (view.small ? Core.dateLabel(m.date) : '') + span + ' ' + x.ev.title + (pale ? '' : '、' + (x.kind === 'fixed' ? '動かせない予定' : '動かせる予定') + '、' + MATRIX[mark]));
-        press(n, function () { detail(x.ev, x.kind, when(x.ev)); });
+        n.setAttribute('aria-label', (view.small ? Core.dateLabel(m.date) : '') + span + ' ' + x.ev.title + (pale ? '' : '、' + (x.kind === 'fixed' ? '動かせない予定' : '動かせる予定') + '、' + MATRIX[mark] + (x.clash.length ? '、ほかの予定と重なっています' : '')));
+        press(n, function () { detail(x.ev, x.kind, when(x.ev), x.clash); });
         place(n, x.start, x.end);
         n.style.left = 100 * x.lane / x.lanes + '%'; n.style.width = 'calc(' + 100 / x.lanes + '% - ' + (view.small ? 1 : 2) + 'px)';
         if (!view.small && !pale && x.kind === 'block' && !x.ev.locked && Core.local(x.ev.start).date === m.date) draggable(n, x, m.date, view);
@@ -338,15 +342,16 @@
   }
 
   var open = null;   // いま詳しく見ている予定
-  function detail(ev, kind, time) {
+  function detail(ev, kind, time, clash) {
     open = { ev: ev, kind: kind };
     var names = { fixed: '🔒 動かせない予定（固定）', block: '動かせる予定（ブロック）', other: '見るだけの予定' };
     var lines = [time, names[kind] + (ev.calendar ? '：' + ev.calendar : '')];
+    if (clash && clash.length) lines.push('⚠ 重なっています：' + clash.join('、'));
     if (ev.free) lines.push(ev.free + 'なので、空き時間に数えています');
     if (kind !== 'other') {
       var c = category(ev);
       if (ev.biz) lines.push(ev.biz === 'maybe' ? '出欠：迷っている（時間は空けてあります）' : '出欠：出席予定');
-      lines.push('種類：' + (ev.biz ? '事業' : c ? c.name : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
+      lines.push('種類：' + (ev.biz ? '事業' : c ? c.name + (ev.mark.category ? '' : '（自動）') : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
       if (kind === 'fixed' && ev.buffer === 'on' && !ev.free) lines.push('前後に移動・準備時間を' + prefs.buffer + '分ずつ');
       lines.push(remindText(ev));
     }
@@ -354,11 +359,14 @@
     if (ev.location && !Core.mainLink(ev.location)) lines.push('場所：' + ev.location);
     if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
-    if (ev.biz) lines.push('', '「次は、誰に届ける？」から入った予定です。名前・日時・出欠は、あちらのアプリで直してください');
+    if (ev.biz) lines.push('', '「次は、誰に届ける？」から入った予定です。名前・日時・出欠は、あちらのアプリで直してください' + (prefs.bizUrl ? '' : '（⚙ に URL を入れると、ここから開けます）'));
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
     $('dText').textContent = lines.join('\n');
     showComment(ev.comment ? (hasTags(ev.comment) ? plain(ev.comment) : ev.comment) : '', ev.location);
+    if (ev.biz && prefs.bizUrl) {
+      $('dLinks').appendChild(anchor({ url: prefs.bizUrl }, '事業家アプリを開く', 'go biz-go')); $('dLinks').hidden = false;
+    }
     $('dError').textContent = '';
     $('dEdit').hidden = $('dDelete').hidden = kind === 'other' || !!ev.locked;
     if (ev.biz) $('dDelete').hidden = true;
@@ -479,6 +487,18 @@
     if ($('ePlace').value === autoPlace) $('ePlace').value = link;
     autoPlace = link;
   });
+  // 種類の選択肢。名前から自動で決まるときは、いちばん上に「自動：○○」と出す
+  function fillCategory(title) {
+    var auto = draft.ev && draft.ev.biz ? null : Core.autoCategory(title, prefs.categories);
+    $('eCat').textContent = ''; option($('eCat'), '', auto ? '自動：' + auto.name : 'なし');
+    prefs.categories.forEach(function (c) { option($('eCat'), c.id, c.name); });
+    if (auto || (draft.was && draft.was.category === 'none')) option($('eCat'), 'none', 'なし（自動にしない）');
+  }
+  $('eTitle').addEventListener('input', function () {   // 名前を書いている間も、自動の種類を出し直す
+    var now = $('eCat').value; fillCategory(this.value);
+    if (now && !$('eCat').querySelector('option[value="' + now + '"]')) option($('eCat'), now, now === 'none' ? 'なし（自動にしない）' : '（消した種類）');
+    $('eCat').value = now;
+  });
   function kindNow() { return $('eForm').elements.kind.value; }
   function showNote() {
     var all = $('eAll').checked, fixed = kindNow() === 'fixed', mine = !draft.ev || draft.ev.mark.app === 'techou';
@@ -511,9 +531,8 @@
     $('eLead').textContent = biz ? '変えられるのは、①〜④と準備時間だけです。' : copy ? '日付や時間を変えて保存してください。もとの予定はそのまま残ります。' : repeat ? '🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。' : '';
     $('eKind').hidden = repeat;              // 1回分だけをほかのカレンダーへは移せない
     $('eTitle').value = src ? src.title : '';
-    $('eCat').textContent = ''; option($('eCat'), '', 'なし');
-    prefs.categories.forEach(function (c) { option($('eCat'), c.id, c.name); });
-    if (src && mark.category && !category(src)) option($('eCat'), mark.category, '（消した種類）');
+    fillCategory(src ? src.title : '');
+    if (src && mark.category && mark.category !== 'none' && !category(src)) option($('eCat'), mark.category, '（消した種類）');
     $('eCat').value = mark.category || '';
     $('eMatrix').textContent = ''; MATRIX.forEach(function (t, i) { option($('eMatrix'), i || '', t); });
     $('eMatrix').value = mark.matrix || '';
@@ -691,6 +710,8 @@
     var del = document.createElement('button'); del.textContent = '×'; del.setAttribute('aria-label', (c.name || '新しい種類') + 'を消す');
     del.onclick = function () { row.remove(); $('catAdd').disabled = false; };
     row.appendChild(name); row.appendChild(hue); row.appendChild(del);
+    var words = document.createElement('input'); words.type = 'text'; words.className = 'words'; words.placeholder = '自動で付ける言葉（例：外来、会議）';
+    words.setAttribute('aria-label', (c.name || '新しい種類') + 'に自動で付ける言葉'); words.value = (c.words || []).join('、'); row.appendChild(words);
     $('catAdd').disabled = $('cats').children.length >= 12;
     return name;
   }
@@ -706,18 +727,23 @@
     for (var m = 0; m <= 1440; m += 30) { if (m < 1440) option($('pFrom'), m, Core.hm(m)); if (m) option($('pTo'), m, Core.hm(m)); }
     [5, 10, 15, 20, 30, 45, 60].forEach(function (b) { option($('pBuffer'), b, '前後' + b + '分'); });
     $('pFrom').value = prefs.dayFrom; $('pTo').value = prefs.dayTo; $('pBuffer').value = prefs.buffer;
-    $('prefMsg').textContent = '';
+    $('pBiz').value = prefs.bizUrl || ''; $('prefMsg').textContent = '';
   }
   $('prefSave').onclick = function () {
-    var s = { dayFrom: Number($('pFrom').value), dayTo: Number($('pTo').value), buffer: Number($('pBuffer').value) };
+    var s = { dayFrom: Number($('pFrom').value), dayTo: Number($('pTo').value), buffer: Number($('pBuffer').value), bizUrl: $('pBiz').value.trim() };
     s.categories = Array.prototype.map.call($('cats').children, function (row) {
-      return { id: row.dataset.id, name: row.querySelector('input').value.trim(), hue: Number(row.querySelector('select').value) };
+      return { id: row.dataset.id, name: row.querySelector('input').value.trim(), hue: Number(row.querySelector('select').value),
+        words: row.querySelector('.words').value.split(/[、,，]+/).map(function (w) { return w.trim(); }).filter(String) };
     });
     if (s.categories.some(function (c) { return !c.name; })) { $('prefMsg').textContent = '名前が空の種類があります。名前を入れるか、× で消してください'; return; }
     if (s.dayTo - s.dayFrom < 60) { $('prefMsg').textContent = '数え終わりは、数え始めの1時間以上あとにしてください'; return; }
     working($('prefs'), true); $('prefMsg').textContent = '';
-    ask('saveSettings', { settings: s }).then(function (r) { prefs = r.settings; openSettings(false); refresh(); })
-      .catch(function (e) { $('prefMsg').textContent = '保存できませんでした：' + explain(e); })
+    ask('saveSettings', { settings: s }).then(function (r) {
+      prefs = r.settings;
+      if (r.settings.bizUrl === undefined) throw new Error('種類と色は保存しましたが、' + OLD_GAS);   // 古い GAS は、言葉と URL を捨ててしまう
+      openSettings(false); refresh();
+    })
+      .catch(function (e) { $('prefMsg').textContent = (/^種類と色は/.test(e.message) ? '' : '保存できませんでした：') + explain(e); })
       .then(function () { working($('prefs'), false); $('catAdd').disabled = $('cats').children.length >= 12; });
   };
 

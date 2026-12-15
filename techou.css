@@ -186,3 +186,8 @@ dialog p { overflow-wrap: anywhere; }
 .biz .star { background: #fff; border-radius: 50%; padding: 2px; margin: 2px 6px 1px 0; }
 .biz.short .star, .week .biz .star { padding: 0; margin: 0 3px 0 0; }
 #eForm.only-mark > :not(.keep), #eForm.only-mark label:has(#eCat) { display: none !important; }
+/* 自動で付ける言葉・事業家アプリを開く */
+.cat { flex-wrap: wrap; }
+.settings .cat .words { flex: 1 0 calc(100% - 32px); margin: 0 0 8px 32px; font-size: 15px; }
+.biz-go { background: #f3cf3f; color: var(--ink); }
+.biz-go:hover { background: #e6bf25; }

@@ -64,6 +64,22 @@ var Core = (function () {
   function now() { return local(new Date().toISOString()); }
   function weekStart(date) { return addDays(date, -new Date(date + 'T00:00:00Z').getUTCDay()); }   // 日曜
 
+  // 全角・半角、大文字・小文字、カタカナ・ひらがなの違いをなくす
+  function fold(v) {
+    return String(v || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
+  }
+  // 名前に入っている言葉から、種類を決める。2つ以上に当てはまるときは、長い言葉を優先し、同じ長さなら設定で上にある種類
+  function autoCategory(title, categories) {
+    var name = fold(title), best = null, size = 0;
+    categories.forEach(function (c) {
+      (c.words || []).forEach(function (w) {
+        var f = fold(w);
+        if (f && f.length > size && name.indexOf(f) >= 0) { best = c; size = f.length; }
+      });
+    });
+    return best;
+  }
+
   // GAS の返事（1日分でも7日分でも）から、1日の表示に要るものを作る
   //   main＝空きから引く予定、side＝見るだけで引かない予定、buffers＝移動・準備時間、gaps＝空き
   function dayModel(r, date, set) {
@@ -86,6 +102,10 @@ var Core = (function () {
       });
     }
     take(r.fixed, 'fixed'); take(r.blocks, 'block'); take(r.others, 'other');
+    // 時間が重なっている予定を、お互いに覚えておく（準備時間どうしの重なりは数えない）
+    m.main.forEach(function (x) {
+      x.clash = m.main.filter(function (y) { return y !== x && y.real.start < x.real.end && x.real.start < y.real.end; }).map(function (y) { return y.ev.title; });
+    });
     m.gaps = gaps(m.main.map(function (x) { return x.real; }).concat(m.buffers), set.dayFrom, set.dayTo);
     m.gaps.forEach(function (g) { m.total += g.end - g.start; });
     return m;
@@ -145,5 +165,5 @@ var Core = (function () {
     return all.length ? all : [{ text: place, url: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place), label: '🗺 地図を開く', video: false }];
   }
 
-  return { mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  return { autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

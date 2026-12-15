@@ -94,8 +94,8 @@
 
 <dialog id="editor" aria-labelledby="eHead">
   <form id="eForm">
-    <h2 id="eHead"></h2>
-    <p id="eLead" class="note"></p>
+    <h2 id="eHead" class="keep"></h2>
+    <p id="eLead" class="note keep"></p>
     <label>名前<input id="eTitle" type="text" maxlength="200" autocomplete="off"></label>
     <fieldset id="eKind">
       <legend>動かせるか</legend>
@@ -121,7 +121,7 @@
       <div id="eDays" class="days" role="group" aria-label="繰り返す曜日"></div>
     </div>
     <p id="eRuleNote" class="note"></p>
-    <div class="pair">
+    <div class="pair keep">
       <label>種類<select id="eCat"></select></label>
       <label>マトリックス<select id="eMatrix"></select></label>
     </div>
@@ -129,11 +129,11 @@
     <label>場所・リンク（通知から開けます）<input id="ePlace" type="text" maxlength="1000" autocomplete="off" placeholder="住所・店の名前・Zoom のリンク"></label>
     <p class="note">コメントにリンクを貼ると、ここにも自動で入ります。</p>
     <p id="eCommentNote" class="note" hidden>文字の飾りやリンクが入っているので、コメントは Google カレンダーで直してください。</p>
-    <label id="eBufferBox" class="check"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
+    <label id="eBufferBox" class="check keep"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
     <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> <span id="eRemindText"></span></label>
     <p id="eNote" class="note"></p>
-    <p id="eError" class="error" role="alert"></p>
-    <div class="row">
+    <p id="eError" class="error keep" role="alert"></p>
+    <div class="row keep">
       <button id="eSave" class="main" type="submit">保存</button>
       <button id="eCancel" class="text" type="button">やめる</button>
     </div>

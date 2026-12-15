@@ -97,6 +97,7 @@
     var c = category(ev);
     node.style.setProperty('--h', c ? c.hue : 0); node.style.setProperty('--c', c ? 1 : 0);
     node.classList.add('m' + (Number(ev.mark.matrix) || 0));
+    if (ev.biz) node.classList.add('biz', 'biz-' + ev.biz);   // 事業の予定は黄色。迷っているは淡く
   }
 
   function render(r) {
@@ -344,7 +345,8 @@
     if (ev.free) lines.push(ev.free + 'なので、空き時間に数えています');
     if (kind !== 'other') {
       var c = category(ev);
-      lines.push('種類：' + (c ? c.name : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
+      if (ev.biz) lines.push(ev.biz === 'maybe' ? '出欠：迷っている（時間は空けてあります）' : '出欠：出席予定');
+      lines.push('種類：' + (ev.biz ? '事業' : c ? c.name : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
       if (kind === 'fixed' && ev.buffer === 'on' && !ev.free) lines.push('前後に移動・準備時間を' + prefs.buffer + '分ずつ');
       lines.push(remindText(ev));
     }
@@ -352,13 +354,15 @@
     if (ev.location && !Core.mainLink(ev.location)) lines.push('場所：' + ev.location);
     if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
+    if (ev.biz) lines.push('', '「次は、誰に届ける？」から入った予定です。名前・日時・出欠は、あちらのアプリで直してください');
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
     $('dText').textContent = lines.join('\n');
     showComment(ev.comment ? (hasTags(ev.comment) ? plain(ev.comment) : ev.comment) : '', ev.location);
     $('dError').textContent = '';
     $('dEdit').hidden = $('dDelete').hidden = kind === 'other' || !!ev.locked;
-    $('dEdit').textContent = ev.repeat ? 'この日だけ直す' : '直す';
+    if (ev.biz) $('dDelete').hidden = true;
+    $('dEdit').textContent = ev.biz ? '①〜④・準備時間' : ev.repeat ? 'この日だけ直す' : '直す';
     $('dDelete').textContent = ev.repeat ? 'この日だけ消す' : '消す';
     $('dAsk').textContent = ev.repeat ? 'この日の分だけを消しますか？ほかの日の予定は残ります。' : 'この予定を消しますか？';
     confirmDelete(false);
@@ -501,7 +505,10 @@
     draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, location: ev.location || '', category: mark.category, matrix: mark.matrix, buffer: buffer, away: ev.away } };
     var repeat = !!ev && ev.repeat;
     $('eHead').textContent = copy ? '予定を複製' : repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
-    $('eLead').textContent = copy ? '日付や時間を変えて保存してください。もとの予定はそのまま残ります。' : repeat ? '🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。' : '';
+    var biz = !!ev && !!ev.biz;              // 事業の予定は、①〜④と準備時間だけを変える
+    $('eForm').classList.toggle('only-mark', biz);
+    if (biz) $('eHead').textContent = ev.title;
+    $('eLead').textContent = biz ? '変えられるのは、①〜④と準備時間だけです。' : copy ? '日付や時間を変えて保存してください。もとの予定はそのまま残ります。' : repeat ? '🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。' : '';
     $('eKind').hidden = repeat;              // 1回分だけをほかのカレンダーへは移せない
     $('eTitle').value = src ? src.title : '';
     $('eCat').textContent = ''; option($('eCat'), '', 'なし');
@@ -563,6 +570,7 @@
       body.date = day; body.time = ('0' + Core.hm(start)).slice(-5); body.minutes = len;
     }
     if ($('eRemind').checked && !$('eRemindBox').hidden) body.remind = true;
+    if (was && draft.ev.biz) Object.keys(body).forEach(function (k) { if (['kind', 'id', 'etag', 'matrix', 'buffer'].indexOf(k) < 0) delete body[k]; });
     if (was && Object.keys(body).length === 3) { $('editor').close(); return; }   // 何も変えていない
     working($('editor'), true); $('eSave').textContent = '保存中…'; $('eError').textContent = '';
     ask(was ? 'updateEvent' : 'createEvent', body).then(function (r) {

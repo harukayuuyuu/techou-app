@@ -176,3 +176,13 @@ dialog p { overflow-wrap: anywhere; }
 .go:hover { background: #184b86; }
 /* 開発用アカウントにつながっている印 */
 .test-mark { margin: -6px -8px 4px; padding: 2px 8px; text-align: center; font-size: 13px; background: #f6d58a; color: #4a3500; }
+/* 事業の予定：黄色。濃いほど大事、迷っているはいちばん淡い */
+.biz.m0, .biz.m1, .biz.m2, .biz.m3, .biz.m4 { color: var(--ink); border-color: oklch(.55 .12 85); }
+.biz.m1 { background: oklch(.79 .165 85); }
+.biz.m2 { background: oklch(.88 .165 95); }
+.biz.m3 { background: oklch(.92 .115 97); }
+.biz.m4, .biz.m0 { background: oklch(.95 .08 98); }
+.biz.biz-maybe { background: oklch(.97 .05 99); border-color: oklch(.72 .11 88); }
+.biz .star { background: #fff; border-radius: 50%; padding: 2px; margin: 2px 6px 1px 0; }
+.biz.short .star, .week .biz .star { padding: 0; margin: 0 3px 0 0; }
+#eForm.only-mark > :not(.keep), #eForm.only-mark label:has(#eCat) { display: none !important; }

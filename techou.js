@@ -767,5 +767,43 @@
     if (!document.hidden && ready() && !saving && Date.now() - loadedAt > 60000) refresh();
   });
   setInterval(drawNow, 60000);
+
+  /* ---------- 新しい画面を自動で読む ----------
+   * version.txt（いつも公開中の版）と、この画面の版を比べる。違えば、全部のファイルを読み直してから開き直す。
+   * 書いている途中・保存の途中では開き直さない。同じ版で何度も開き直さないよう、10分は間をあける */
+  var FILES = ['./', 'index.html', 'core.js', 'techou.js', 'techou.css'];
+  var env = window.TECHOU_UPDATE || { fetch: function (u, o) { return fetch(u, o); }, reload: function () { location.reload(); }, on: !window.TECHOU_TRANSPORT };
+  var checkedAt = 0, waiting = '';
+  function inUse() {
+    return saving || !$('settings').hidden || !$('undo').hidden || !!document.querySelector('dialog[open], .dragging');
+  }
+  function checkVersion() {
+    if (!env.on || document.hidden || Date.now() - checkedAt < 60000) return Promise.resolve();
+    checkedAt = Date.now();
+    var mine = document.querySelector('meta[name=app-version]').content;
+    return env.fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('version'); return r.text();
+    }).then(function (t) {
+      t = t.trim();
+      if (!/^[0-9a-f]{12}$/.test(t) || t === mine) { waiting = ''; return; }
+      var last = (load('techou.update') || '').split(' ');
+      if (last[0] === t && Date.now() - Number(last[1]) < 600000) return;
+      waiting = t; return applyUpdate();
+    }).catch(function () { /* 電波がないときなどは、次の機会に確かめる */ });
+  }
+  function applyUpdate() {
+    if (!waiting || inUse()) return Promise.resolve();
+    var v = waiting; waiting = '';
+    return Promise.all(FILES.map(function (f) {
+      return env.fetch(f, { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error(f); });
+    })).then(function () {
+      if (inUse()) { waiting = v; return; }   // 読んでいる間に書き始めていたら、あとにする
+      keep('techou.update', v + ' ' + Date.now()); env.reload();
+    });
+  }
+  document.addEventListener('visibilitychange', checkVersion);
+  setInterval(function () { if (waiting) applyUpdate().catch(function () {}); else checkVersion(); }, 60000);
+  if (window.TECHOU_UPDATE) { env.check = function () { checkedAt = 0; return checkVersion(); }; env.apply = applyUpdate; }   // 試験用
+  checkVersion();
   refresh();
 })();

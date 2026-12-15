@@ -49,7 +49,7 @@
     $('summary').textContent = '読み込み中…';
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      if (!(r.api >= 4)) throw new Error(OLD_GAS);
+      if (!(r.api >= 5)) throw new Error(OLD_GAS);
       loadedAt = Date.now(); prefs = r.settings;
       render(r); shown = key;
       $('day').classList.remove('loading');
@@ -354,6 +354,24 @@
   }
   $('eStart').onchange = function () { fillLength(Number($('eLen').value)); };
 
+  // 繰り返し（新しく入れるときだけ）。選んだ日付に合わせて、曜日と日を書く
+  function fillRule() {
+    var day = $('eDate').value || date, keepRule = $('eRule').value, wd = Core.dateLabel(day).slice(-2, -1), weekend = wd === '土' || wd === '日';
+    $('eRule').textContent = '';
+    option($('eRule'), '', 'しない'); option($('eRule'), 'daily', '毎日');
+    if (!weekend) option($('eRule'), 'weekdays', '平日（月〜金）');
+    option($('eRule'), 'weekly', '毎週 ' + wd + '曜'); option($('eRule'), 'biweekly', '2週間ごと ' + wd + '曜'); option($('eRule'), 'monthly', '毎月 ' + Number(day.slice(8)) + '日');
+    $('eRule').value = keepRule; if ($('eRule').selectedIndex < 0) $('eRule').value = '';
+    showRule();
+  }
+  function showRule() {
+    var rule = $('eRule').value, day = $('eDate').value;
+    $('eUntilBox').hidden = !rule; $('eUntil').min = day;
+    $('eRuleNote').textContent = draft.ev || !rule ? '' : (rule === 'monthly' && Number(day.slice(8)) > 28 ? 'この日がない月には、予定が入りません。' : '') + '入れたあとに直せるのは、1日ずつです。全部の回をまとめて変えるときは Google カレンダーを使います。';
+  }
+  $('eRule').onchange = showRule;
+  $('eDate').addEventListener('change', function () { if (!draft.ev) fillRule(); });
+
   function newId() {
     var a = new Uint8Array(16); crypto.getRandomValues(a);
     return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
@@ -393,6 +411,7 @@
     $('eComment').value = ev ? (rich ? plain(ev.comment) : ev.comment) : '';
     $('eComment').readOnly = rich; $('eCommentNote').hidden = !rich;
     $('eRemind').checked = false; $('eError').textContent = '';
+    $('eRuleBox').hidden = !!ev; $('eRule').textContent = ''; $('eUntil').value = ''; fillRule();
     showNote();
     $('editor').showModal();
     if (!ev) $('eTitle').focus();
@@ -413,7 +432,13 @@
       body.etag = draft.ev.etag;
       if (title !== was.title) body.title = title;
       if (!$('eComment').readOnly && comment !== was.comment) body.comment = comment;
-    } else { body.title = title; body.comment = comment; }
+    } else {
+      body.title = title; body.comment = comment;
+      if ($('eRule').value) {
+        if ($('eUntil').value && $('eUntil').value < day) { $('eError').textContent = '「いつまで」は、始まりの日より後にしてください'; return; }
+        body.repeat = $('eRule').value; body.until = $('eUntil').value;
+      }
+    }
     if (!was || day !== was.date || start !== was.start || len !== was.len) {
       if ((start % 15 && !(was && start === was.start)) || (len % 15 && !(was && len === was.len))) { $('eError').textContent = '日時を変えるときは、開始と長さを15分単位で選んでください'; return; }
       body.date = day; body.time = ('0' + Core.hm(start)).slice(-5); body.minutes = len;
@@ -421,8 +446,12 @@
     if ($('eRemind').checked && !$('eRemindBox').hidden) body.remind = true;
     if (was && Object.keys(body).length === 3) { $('editor').close(); return; }   // 何も変えていない
     working($('editor'), true); $('eSave').textContent = '保存中…'; $('eError').textContent = '';
-    ask(was ? 'updateEvent' : 'createEvent', body).then(function () {
-      $('editor').close(); toast(''); go(day);
+    ask(was ? 'updateEvent' : 'createEvent', body).then(function (r) {
+      $('editor').close(); toast('');
+      if (body.repeat) toast('繰り返しで入れました：' + title, function () {
+        return ask('cancelSeries', { kind: body.kind, id: body.id, etag: r.event.etag }).then(refresh);
+      });
+      go(day);
     }).catch(function (err) { $('eError').textContent = '保存できたか確かめられませんでした：' + explain(err); })
       .then(function () { working($('editor'), false); $('eSave').textContent = '保存'; });
   };

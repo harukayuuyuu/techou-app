@@ -129,3 +129,5 @@ dialog p { overflow-wrap: anywhere; }
 .dot { width: 26px; height: 26px; border-radius: 50%; flex: none; background: oklch(.6 .13 var(--h)); }
 .line { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .line select { display: block; }
+#eUntilBox[hidden], #eRuleBox[hidden] { display: none !important; }
+#eRuleBox { grid-template-columns: 1fr 1fr; align-items: end; }

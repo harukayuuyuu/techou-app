@@ -56,10 +56,11 @@ var Core = (function () {
     var d = new Date(date + 'T00:00:00Z');
     return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日（' + '日月火水木金土'.charAt(d.getUTCDay()) + '）';
   }
-  // 日本時間での今日の日付と、今の時刻（分）
-  function now() {
-    var j = new Date(Date.now() + 9 * 3600000);
+  // 日本時間での日付と、0時からの分
+  function local(iso) {
+    var j = new Date(Date.parse(iso) + 9 * 3600000);
     return { date: j.toISOString().slice(0, 10), minute: j.getUTCHours() * 60 + j.getUTCMinutes() };
   }
-  return { span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, now: now };
+  function now() { return local(new Date().toISOString()); }
+  return { span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now };
 })();

@@ -38,10 +38,55 @@
   <div id="timeline" class="timeline"></div>
 </main>
 
+<button id="add" class="add" aria-label="予定を追加">＋</button>
+
+<div id="undo" class="undo" role="status" hidden>
+  <span id="undoText"></span><button id="undoBtn" class="text">元に戻す</button><button id="undoClose" aria-label="閉じる">×</button>
+</div>
+
 <dialog id="detail" aria-labelledby="dTitle">
   <h2 id="dTitle"></h2>
   <p id="dText"></p>
-  <form method="dialog"><button class="main">閉じる</button></form>
+  <p id="dError" class="error" role="alert"></p>
+  <div id="dNormal" class="row">
+    <button id="dEdit" class="main">直す</button>
+    <button id="dDelete" class="text danger">消す</button>
+    <button id="dClose" class="text">閉じる</button>
+  </div>
+  <div id="dConfirm" hidden>
+    <p><b>この予定を消しますか？</b>
+消したあと、1回だけ元に戻せます。</p>
+    <div class="row">
+      <button id="dYes" class="main red">消す</button>
+      <button id="dNo" class="text">やめる</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="editor" aria-labelledby="eHead">
+  <form id="eForm">
+    <h2 id="eHead"></h2>
+    <label>名前<input id="eTitle" type="text" maxlength="200" autocomplete="off"></label>
+    <fieldset id="eKind">
+      <legend>種類</legend>
+      <label><input type="radio" name="kind" value="block"> 動かせる予定</label>
+      <label><input type="radio" name="kind" value="fixed"> 🔒 動かせない予定</label>
+    </fieldset>
+    <label>日付<input id="eDate" type="date" required></label>
+    <div class="pair">
+      <label>開始<select id="eStart"></select></label>
+      <label>長さ<select id="eLen"></select></label>
+    </div>
+    <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="3" maxlength="4000"></textarea></label>
+    <p id="eCommentNote" class="note" hidden>文字の飾りやリンクが入っているので、コメントは Google カレンダーで直してください。</p>
+    <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> 通知を3つにする（24時間前・1時間前・15分前）。今の通知と入れ替わります</label>
+    <p id="eNote" class="note"></p>
+    <p id="eError" class="error" role="alert"></p>
+    <div class="row">
+      <button id="eSave" class="main" type="submit">保存</button>
+      <button id="eCancel" class="text" type="button">やめる</button>
+    </div>
+  </form>
 </dialog>
 
 <script src="core.js"></script>

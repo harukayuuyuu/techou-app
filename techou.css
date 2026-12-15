@@ -53,3 +53,34 @@ dialog p { margin: 4px 0 14px; white-space: pre-line; }
 .gap { left: 0; right: 0; background: #e6f1ea; color: #235a3f; font-size: 14px; display: flex; align-items: center; justify-content: center; }
 .now { position: absolute; left: 44px; right: 0; border-top: 2px solid #c8372d; z-index: 3; pointer-events: none; }
 .now::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #c8372d; }
+/* 追加・変更・削除 */
+main { padding-bottom: 96px; }
+.gap { cursor: pointer; }
+.gap:hover { background: #d8e9df; }
+.ev.free, .allday .free { border: 0; background: #f0ece0; color: var(--soft); font-size: 12px; line-height: 17px; }
+.allday .free { font-size: 14px; }
+.add { position: fixed; right: max(16px, calc(50% - 344px)); bottom: 20px; z-index: 11; width: 56px; height: 56px; border-radius: 50%; background: var(--green); color: #fff; font-size: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.add:hover { background: #25583f; }
+.undo { position: fixed; left: 8px; right: 84px; bottom: 24px; z-index: 11; max-width: 440px; display: flex; align-items: center; background: var(--ink); color: #fff; border-radius: 10px; padding: 2px 4px 2px 14px; font-size: 15px; }
+.undo span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo button:hover { background: #3a463f; }
+.undo #undoBtn { color: #a9e0c2; font-weight: bold; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button.text { padding: 0 12px; }
+button.danger { color: #b42318; }
+button.main:hover { background: #25583f; }
+button.red, button.red:hover { background: #b42318; }
+button:disabled { opacity: .5; cursor: default; }
+.bar button.text { padding: 0 4px; }
+dialog { max-height: 92dvh; overflow: auto; }
+dialog p { overflow-wrap: anywhere; }
+#editor label { display: block; font-size: 14px; margin: 10px 0; }
+#editor input[type=text], #editor input[type=date], #editor select, #editor textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 9px; border: 1px solid #aaa; border-radius: 6px; background: #fff; color: inherit; }
+#editor fieldset { border: 0; padding: 0; margin: 10px 0; font-size: 14px; }
+#editor legend { padding: 0; }
+#editor fieldset label { display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; font-size: 15px; min-height: 40px; }
+#editor input[type=radio], #editor input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+#editor label.check { display: flex; gap: 8px; align-items: center; }
+.pair { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
+.note { font-size: 13px; color: var(--soft); margin: 4px 0; }
+.note:empty { display: none; }

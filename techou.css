@@ -191,3 +191,31 @@ dialog p { overflow-wrap: anywhere; }
 .settings .cat .words { flex: 1 0 calc(100% - 32px); margin: 0 0 8px 32px; font-size: 15px; }
 .biz-go { background: #f3cf3f; color: var(--ink); }
 .biz-go:hover { background: #e6bf25; }
+/* タスク */
+.task-btn { position: fixed; left: max(16px, calc(50% - 344px)); bottom: 24px; z-index: 10; min-height: 48px; padding: 0 18px; border-radius: 24px; background: #fff; border: 2px solid var(--green); color: var(--green); font-size: 16px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.has-tasks .undo { bottom: 84px; }
+.placing { display: flex; align-items: center; gap: 6px; margin: 4px -8px -6px; padding: 4px 4px 4px 12px; background: #24563f; color: #fff; font-size: 14px; }
+.placing span { flex: 1; overflow-wrap: anywhere; }
+.placing button { border: 1px solid #fff; min-height: 38px; }
+.placing button:hover { background: #3a7358; }
+.is-placing .gap { outline: 2px dashed var(--green); outline-offset: -2px; background: #cfe7da; }
+#tasks { width: min(96vw, 520px); }
+.t-head { display: flex; justify-content: space-between; align-items: center; margin: -8px -8px 4px 0; }
+.t-head h2 { margin: 0; }
+.t-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #b9b5a8; border-radius: 8px; overflow: hidden; }
+.t-tabs button { border-radius: 0; font-size: 14px; min-width: 0; padding: 0 2px; white-space: nowrap; }
+.t-tabs button[aria-pressed=true] { background: var(--green); color: #fff; }
+.task { margin: 8px 0; padding: 8px 8px 8px 14px; border-radius: 8px; background: linear-gradient(to right, var(--bar) 6px, #fff 6px); }
+.task.is-due { border: 2px solid #6f7771; }
+.task.is-free { border: 1px dashed #8b908c; }
+.task.is-placed { border: 4px double #6f7771; }
+.t-row { display: flex; align-items: center; gap: 8px; }
+.t-text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.t-title { font-size: 16px; }
+.t-sub { font-size: 13px; color: var(--soft); }
+.t-sub .late { color: #b42318; }
+.t-placed { font-size: 13px; color: #24563f; }
+.t-place { padding: 0 14px; flex: none; }
+.t-more { font-size: 13px; color: var(--soft); min-height: 40px; padding: 0; }
+.t-step { padding: 4px 0 4px 8px; border-top: 1px solid var(--line); font-size: 15px; }
+.settings .t-cat { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="fbf8069818b1">
+<meta name="app-version" content="759a90be0ba0">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -30,6 +30,9 @@
     <button id="free" class="text" hidden>空きを送る</button>
     <button id="today" class="text">今日</button>
   </div>
+  <div id="placing" class="placing" role="status" hidden>
+    <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
+  </div>
 </header>
 
 <section id="settings" class="settings" hidden>
@@ -44,6 +47,11 @@
       <label>数え始め<select id="pFrom"></select></label>
       <label>数え終わり<select id="pTo"></select></label>
       <label>移動・準備時間<select id="pBuffer"></select></label>
+    </div>
+    <div id="taskCats" hidden>
+      <h2>タスクの分類の色</h2>
+      <p>「わたしのタスク」の分類を、手帳のどの種類の色で置くかを選びます。</p>
+      <div id="taskCatList"></div>
     </div>
     <h2>事業家アプリ</h2>
     <label>「次は、誰に届ける？」の URL（/exec で終わる）。事業の予定から開けるようになります
@@ -70,6 +78,8 @@
 </main>
 
 <button id="add" class="add" aria-label="予定を追加">＋</button>
+
+<button id="taskBtn" class="task-btn" hidden>☑ タスク</button>
 
 <div id="undo" class="undo" role="status" hidden>
   <span id="undoText"></span><button id="undoBtn" class="text">元に戻す</button><button id="undoClose" aria-label="閉じる">×</button>
@@ -143,6 +153,14 @@
       <button id="eCancel" class="text" type="button">やめる</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="tasks" aria-labelledby="tHead">
+  <div class="t-head"><h2 id="tHead">タスク</h2><button id="tClose" aria-label="閉じる">×</button></div>
+  <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
+  <p id="tMsg" class="error" role="alert"></p>
+  <div id="tList"></div>
+  <p class="note">追加・完了・変更は、今は「わたしのタスク」で行います。</p>
 </dialog>
 
 <dialog id="finder" aria-labelledby="fHead">

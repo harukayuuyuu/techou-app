@@ -165,5 +165,19 @@ var Core = (function () {
     return all.length ? all : [{ text: place, url: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place), label: '🗺 地図を開く', video: false }];
   }
 
-  return { autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  // タスクを置くときの長さ（分）。かかる時間の目安を15分単位に切り上げる。目安がなければ30分、STEP は15分
+  function taskLength(task, step) {
+    if (step) return 15;
+    return task.estimate ? Math.min(DAY, Math.ceil(task.estimate / STEP) * STEP) : 30;
+  }
+  // 締切の書き方。late：今日までか、もう過ぎている
+  function dueLabel(due, today) {
+    if (!due) return null;
+    var short = dateLabel(due).replace(/（.*/, '');
+    if (due < today) return { text: short + '締切（過ぎています）', late: true };
+    if (due === today) return { text: '今日まで', late: true };
+    return { text: due === addDays(today, 1) ? '明日まで' : short + 'まで', late: false };
+  }
+
+  return { taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

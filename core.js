@@ -62,5 +62,34 @@ var Core = (function () {
     return { date: j.toISOString().slice(0, 10), minute: j.getUTCHours() * 60 + j.getUTCMinutes() };
   }
   function now() { return local(new Date().toISOString()); }
-  return { span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now };
+  function weekStart(date) { return addDays(date, -new Date(date + 'T00:00:00Z').getUTCDay()); }   // 日曜
+
+  // GAS の返事（1日分でも7日分でも）から、1日の表示に要るものを作る
+  //   main＝空きから引く予定、side＝見るだけで引かない予定、buffers＝移動・準備時間、gaps＝空き
+  function dayModel(r, date, set) {
+    var z = dayStart(date), m = { allday: [], main: [], side: [], buffers: [], gaps: [], total: 0 };
+    function take(list, kind) {
+      (list || []).forEach(function (ev) {
+        if (ev.allDay) {
+          if (ev.start <= date && date < ev.end) m.allday.push({ ev: ev, kind: kind });
+          return;
+        }
+        var a = (Date.parse(ev.start) - z) / 60000, b = (Date.parse(ev.end) - z) / 60000;
+        if (a >= DAY || b < 0 || (b === 0 && a < 0)) return;
+        var real = span(ev, date), x = { start: real.start, end: Math.max(real.end, real.start + STEP), real: real, kind: kind, ev: ev };   // 短い予定も15分の高さで見せる
+        if (kind === 'other' || ev.free) { m.side.push(x); return; }
+        m.main.push(x);
+        if (kind === 'fixed' && ev.buffer === 'on') [[a - set.buffer, a], [b, b + set.buffer]].forEach(function (p) {
+          var s = clamp(p[0]), e = clamp(p[1]);
+          if (e > s) m.buffers.push({ start: s, end: e });
+        });
+      });
+    }
+    take(r.fixed, 'fixed'); take(r.blocks, 'block'); take(r.others, 'other');
+    m.gaps = gaps(m.main.map(function (x) { return x.real; }).concat(m.buffers), set.dayFrom, set.dayTo);
+    m.gaps.forEach(function (g) { m.total += g.end - g.start; });
+    return m;
+  }
+
+  return { span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

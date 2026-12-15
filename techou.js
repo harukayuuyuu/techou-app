@@ -1,9 +1,8 @@
-// 手帳アプリ：1日の画面（Phase 1 手順2。見る・追加・変更・削除）
+// 手帳アプリ：1日と週の画面（Phase 1：手帳の基本）
 // このファイルは GitHub で公開される。合言葉・URL・予定の中身はここに書かない。
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var DAY_FROM = 7 * 60, DAY_TO = 22 * 60;   // 空き時間を数える時間帯
   var PX = 80 / 60;                          // 1分の高さ（15分＝20px）
   var KEY_URL = 'techou.gasUrl', KEY_TOKEN = 'techou.token';   // 確認ページと同じ場所
 
@@ -31,19 +30,28 @@
 
   function ready() { return window.TECHOU_TRANSPORT || (load(KEY_URL) && load(KEY_TOKEN)); }
 
+  var week = load('techou.view') === 'week';
+  var prefs = null;                          // 種類と色・時間帯（GAS から届く）
+
+  function keyNow() { return week ? 'w' + Core.weekStart(date) : date; }
+
   function refresh() {
-    $('label').textContent = Core.dateLabel(date);
+    var from = week ? Core.weekStart(date) : date, key = keyNow();
+    $('label').textContent = week ? Core.dateLabel(from).replace(/（.*/, '') + '〜' + Core.dateLabel(Core.addDays(from, 6)).replace(/（.*/, '') : Core.dateLabel(date);
     $('date').value = date;
+    $('toDay').setAttribute('aria-pressed', String(!week)); $('toWeek').setAttribute('aria-pressed', String(week));
+    $('prev').setAttribute('aria-label', week ? '前の週' : '前の日'); $('next').setAttribute('aria-label', week ? '次の週' : '次の日');
     $('message').textContent = '';
-    if (shown !== date) clear();             // 別の日の予定を残さない
+    if (shown !== key) clear();              // 別の日の予定を残さない
     if (!ready()) { $('summary').textContent = ''; openSettings(true); return; }
-    var mine = ++request, want = date;
+    var mine = ++request;
     $('day').classList.add('loading');
     $('summary').textContent = '読み込み中…';
-    ask('getDay', { date: want }).then(function (r) {
+    ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      loadedAt = Date.now(); shown = want;
-      render(r);
+      if (!(r.api >= 3)) throw new Error(OLD_GAS);
+      loadedAt = Date.now(); prefs = r.settings;
+      render(r); shown = key;
       $('day').classList.remove('loading');
     }).catch(function (e) {
       if (mine !== request) return;
@@ -54,9 +62,12 @@
     });
   }
 
-  function clear() { shown = null; $('allday').textContent = ''; $('timeline').textContent = ''; $('timeline').style.height = ''; }
+  function clear() { shown = null; $('heads').textContent = ''; $('timeline').textContent = ''; $('timeline').style.height = ''; }
 
   /* ---------- 表示 ---------- */
+  var MATRIX = ['未分類', '① 緊急で重要', '② 緊急ではないが重要 ⭐', '③ 緊急だが重要ではない', '④ どちらでもない'];
+  var MARK = ['未分類', '①', '②⭐', '③', '④'];
+
   // マウス・指・キーボードのどれでも押せるようにする
   function press(node, fn) {
     node.tabIndex = 0; node.setAttribute('role', 'button');
@@ -68,74 +79,174 @@
     return (a.date === b.date ? Core.hm(a.minute) + '–' + Core.hm(b.minute) : Core.dateLabel(a.date) + Core.hm(a.minute) + ' – ' + Core.dateLabel(b.date) + Core.hm(b.minute)) +
       '（' + Core.duration((Date.parse(ev.end) - Date.parse(ev.start)) / 60000) + '）';
   }
+  function category(ev) { return prefs.categories.filter(function (c) { return c.id === ev.mark.category; })[0]; }
+  // 色相＝種類、濃さ＝マトリックス（要件 §4）
+  function paint(node, ev) {
+    var c = category(ev);
+    node.style.setProperty('--h', c ? c.hue : 0); node.style.setProperty('--c', c ? 1 : 0);
+    node.classList.add('m' + (Number(ev.mark.matrix) || 0));
+  }
+
   function render(r) {
-    clear(); shown = r.date;
-    var main = [], side = [];
-    function take(list, kind, into) {
-      (list || []).forEach(function (ev) {
-        var title = (kind === 'fixed' ? '🔒' : '') + ev.title;
-        if (ev.allDay) {
-          var d = el(ev.free ? 'free' : kind, title, $('allday'));
-          press(d, function () { detail(ev, kind, '終日'); });
-          return;
-        }
-        var s = Core.span(ev, r.date);
-        var seen = Math.max(s.end, s.start + 15);   // 短い予定も15分の高さで見せる
-        (ev.free ? side : into).push({ start: s.start, end: seen, real: s, kind: kind, look: ev.free ? 'free' : kind, title: title, ev: ev });
-      });
+    clear();
+    var days = [], first = prefs.dayFrom, last = prefs.dayTo, total = 0, i;
+    for (i = 0; i < r.days; i++) {
+      var d = Core.addDays(r.date, i), m = Core.dayModel(r, d, prefs);
+      m.date = d; days.push(m); total += m.total;
+      m.main.concat(m.side).forEach(function (x) { first = Math.min(first, x.start); last = Math.max(last, x.end); });
     }
-    take(r.fixed, 'fixed', main); take(r.blocks, 'block', main); take(r.others, 'other', side);
+    first = Math.floor(first / 60) * 60; last = Math.min(1440, Math.ceil(last / 60) * 60);
 
-    var first = DAY_FROM, last = DAY_TO;
-    main.concat(side).forEach(function (x) { first = Math.min(first, x.start); last = Math.max(last, x.end); });
-    first = Math.floor(first / 60) * 60; last = Math.ceil(last / 60) * 60;
-
-    var line = $('timeline');
-    line.style.height = (last - first) * PX + 'px';
+    var small = r.days > 1, line = $('timeline'), heads = $('heads');
+    var view = { first: first, last: last, px: small ? 0.62 : PX, small: small };
+    document.body.classList.toggle('week', small);
+    line.style.height = (last - first) * view.px + 'px';
     for (var h = first; h <= last; h += 60) {
-      var row = el('hour', '', line); row.style.top = (h - first) * PX + 'px';
-      var t = document.createElement('span'); t.textContent = Core.hm(h); row.appendChild(t);
+      var row = el('hour', '', line); row.style.top = (h - first) * view.px + 'px';
+      var t = document.createElement('span'); t.textContent = small ? h / 60 : Core.hm(h); row.appendChild(t);
     }
-    var area = el('area' + (side.length ? ' narrow' : ''), '', line);
-
-    function place(node, a, b) { node.style.top = (a - first) * PX + 1 + 'px'; node.style.height = (b - a) * PX - 2 + 'px'; }
-    function draw(items, box) {
-      Core.lanes(items).forEach(function (x) {
-        var tall = (x.end - x.start) * PX;
-        var n = el('ev ' + x.look + (tall < 36 ? ' short' : tall < 44 ? ' mid' : ''), '', box);
-        var time = document.createElement('time');
-        time.textContent = Core.hm(x.real.start) + '–' + Core.hm(x.real.end);
-        n.appendChild(time); n.appendChild(document.createTextNode(x.title));
-        press(n, function () { detail(x.ev, x.kind, when(x.ev)); });
-        place(n, x.start, x.end);
-        n.style.left = 100 * x.lane / x.lanes + '%'; n.style.width = 'calc(' + 100 / x.lanes + '% - 2px)';
+    days.forEach(function (m, i) {
+      var head = el('head' + (m.date === Core.now().date ? ' is-today' : ''), '', heads);
+      if (small) {
+        var b = el('date', String(Number(m.date.slice(8))), head);
+        el('wd', Core.dateLabel(m.date).slice(-2, -1), b);
+        el('sum', String(Math.round(m.total / 15) / 4) + 'h', b);
+        b.setAttribute('aria-label', Core.dateLabel(m.date) + ' 空き ' + Core.duration(m.total) + '。この日を開く');
+        press(b, function () { setView(false, m.date); });
+      }
+      m.allday.forEach(function (x) {
+        var chip = el('chip ' + (x.ev.free ? 'other' : x.kind), (x.kind === 'fixed' && !small ? '🔒' : '') + x.ev.title, head);
+        press(chip, function () { detail(x.ev, x.kind, '終日'); });
       });
-    }
-    var free = Core.gaps(main.map(function (x) { return x.real; }), DAY_FROM, DAY_TO);
-    var total = 0;
-    free.forEach(function (g) {
-      total += g.end - g.start;
-      var n = el('gap', '空き ' + Core.duration(g.end - g.start), area);
-      n.setAttribute('aria-label', Core.hm(g.start) + 'から ' + n.textContent + '。予定を追加');
-      press(n, function (e) {                 // 押した高さの時刻から始める
-        var at = e && e.detail ? g.start + Math.floor((e.clientY - n.getBoundingClientRect().top) / PX / 15) * 15 : g.start;
-        at = Math.max(g.start, Math.min(at, g.end - 15));
-        edit(null, 'block', at, Math.min(30, g.end - at));
-      });
-      place(n, g.start, g.end);
+      var col = el('col', '', line);
+      if (small) col.style.marginLeft = 'calc((100% - 22px) / 7 * ' + i + ')';
+      column(col, m, view);
     });
-    draw(main, area);
-    if (side.length) draw(side, el('area side', '', line));
+    heads.hidden = !heads.querySelector('.chip, .date');
 
-    $('summary').textContent = '空き 合計 ' + Core.duration(total) + '（7:00〜22:00）';
+    $('summary').textContent = '空き 合計 ' + Core.duration(total);
     var notes = (r.warnings || []).slice();
     if (r.blocks === null) notes.push('ブロック用のカレンダー「手帳ブロック（テスト）」が見つかりません');
     $('message').textContent = notes.join('\n');
 
-    line.dataset.first = first; line.dataset.last = last;
+    var d0 = line.dataset; d0.first = first; d0.last = last; d0.px = view.px; d0.from = r.date; d0.days = r.days;
     drawNow();
     var now = line.querySelector('.now');
-    if (now && !scrolled) { scrolled = true; window.scrollTo(0, now.getBoundingClientRect().top + window.scrollY - window.innerHeight / 3); }
+    if (now && !small && !scrolled) { scrolled = true; window.scrollTo(0, now.getBoundingClientRect().top + window.scrollY - window.innerHeight / 3); }
+  }
+
+  // 1日分の列（1日の画面でも週の画面でも同じもの）
+  function column(col, m, view) {
+    var px = view.px, area = el('area' + (m.side.length ? ' narrow' : ''), '', col);
+    function place(node, a, b) {
+      var gap = view.small ? 1 : 2;
+      node.style.top = (a - view.first) * px + gap / 2 + 'px'; node.style.height = Math.max(2, (b - a) * px - gap) + 'px';
+    }
+    m.buffers.forEach(function (b) { if (b.start >= view.first && b.end <= view.last) place(el('buffer', '', area), b.start, b.end); });
+    m.gaps.forEach(function (g) {
+      var text = '空き ' + Core.duration(g.end - g.start), n = el('gap', view.small ? '' : text, area);
+      n.setAttribute('aria-label', (view.small ? Core.dateLabel(m.date) : '') + Core.hm(g.start) + 'から ' + text + '。予定を追加');
+      press(n, function (e) {                // 押した高さの時刻から始める
+        var at = e && e.detail ? g.start + Math.floor((e.clientY - n.getBoundingClientRect().top) / px / 15) * 15 : g.start;
+        at = Math.max(g.start, Math.min(at, g.end - 15));
+        edit(null, 'block', at, Math.min(30, g.end - at), m.date);
+      });
+      place(n, g.start, g.end);
+    });
+    function draw(items, box) {
+      Core.lanes(items).forEach(function (x) {
+        var tall = (x.end - x.start) * px, pale = x.kind === 'other' || !!x.ev.free, mark = Number(x.ev.mark.matrix) || 0;
+        var n = el('ev ' + (pale ? 'other' : x.kind) + (view.small ? '' : tall < 36 ? ' short' : tall < 44 ? ' mid' : ''), '', box);
+        var span = Core.hm(x.real.start) + '–' + Core.hm(x.real.end);
+        if (!pale) paint(n, x.ev);
+        if (view.small) {
+          n.textContent = pale ? '' : (mark ? MARK[mark] : '') + x.ev.title;
+        } else {
+          if (!pale) { var k = document.createElement('i'); k.textContent = MARK[mark]; n.appendChild(k); }
+          var time = document.createElement('time'); time.textContent = span; n.appendChild(time);
+          n.appendChild(document.createTextNode((x.kind === 'fixed' ? '🔒' : '') + x.ev.title));
+        }
+        n.setAttribute('aria-label', (view.small ? Core.dateLabel(m.date) : '') + span + ' ' + x.ev.title + (pale ? '' : '、' + (x.kind === 'fixed' ? '動かせない予定' : '動かせる予定') + '、' + MATRIX[mark]));
+        press(n, function () { detail(x.ev, x.kind, when(x.ev)); });
+        place(n, x.start, x.end);
+        n.style.left = 100 * x.lane / x.lanes + '%'; n.style.width = 'calc(' + 100 / x.lanes + '% - ' + (view.small ? 1 : 2) + 'px)';
+        if (!view.small && !pale && x.kind === 'block' && !x.ev.locked && Core.local(x.ev.start).date === m.date) draggable(n, x, m.date, view);
+      });
+    }
+    draw(m.main, area);
+    if (m.side.length) draw(m.side, el('area side', '', col));
+  }
+
+  /* ---------- 指やマウスで動かす（動かせる予定だけ。15分単位） ---------- */
+  var saving = false;
+  function draggable(n, x, day, view) {
+    var on = false, timer = 0, pointer = null, y0 = 0, scroll0 = 0, at = 0, lastY = 0, skipClick = false;
+    var from = Core.local(x.ev.start).minute, len = (Date.parse(x.ev.end) - Date.parse(x.ev.start)) / 60000;
+    var time = n.querySelector('time'), text0 = time.textContent, top0 = n.style.top;
+    n.classList.add('can-drag');
+
+    function begin() {
+      timer = 0;
+      if (saving) return;
+      on = true; at = from; n.classList.add('dragging');
+      if (navigator.vibrate) navigator.vibrate(20);
+      requestAnimationFrame(edge);
+    }
+    function follow() {
+      var raw = from + (lastY - y0 + window.scrollY - scroll0) / view.px;
+      at = Math.max(view.first, Math.min(view.last - Math.min(len, 60), Math.round(raw / 15) * 15));
+      if (Math.abs(raw - from) < 7.5) at = from;   // 少ししか動かしていなければ元の時刻のまま
+      n.style.top = (at - view.first) * view.px + 1 + 'px';
+      time.textContent = Core.hm(at) + '–' + Core.hm((at + len) % 1440);
+    }
+    function edge() {                        // 画面の端まで来たら、画面を送る
+      if (!on) return;
+      var step = lastY < 130 ? -7 : lastY > window.innerHeight - 70 ? 7 : 0;
+      if (step && lastY !== y0) { window.scrollBy(0, step); follow(); }
+      requestAnimationFrame(edge);
+    }
+    function stop(save) {
+      clearTimeout(timer); timer = 0; pointer = null;
+      if (!on) return;
+      on = false; n.classList.remove('dragging');
+      skipClick = true; setTimeout(function () { skipClick = false; }, 80);
+      if (save && at !== from) drop(); else { n.style.top = top0; time.textContent = text0; }
+    }
+    function put(minute, etag) {
+      return ask('updateEvent', { kind: 'block', id: x.ev.id, etag: etag, date: day, time: ('0' + Core.hm(minute)).slice(-5), minutes: len });
+    }
+    function drop() {
+      saving = true; toast('動かしています…');
+      put(at, x.ev.etag).then(function (r) {
+        toast('動かしました：' + x.ev.title + '（' + Core.hm(at) + 'から）', function () {
+          return put(from, r.event.etag).then(function () { go(day); });
+        });
+      }).catch(function (e) { toast('動かせたか確かめられませんでした：' + explain(e)); })
+        .then(function () { saving = false; refresh(); });
+    }
+
+    n.addEventListener('pointerdown', function (e) {
+      if (e.button || pointer !== null) return;
+      pointer = e.pointerId; y0 = lastY = e.clientY; scroll0 = window.scrollY;
+      if (e.pointerType === 'mouse') n.setPointerCapture(pointer);
+      else timer = setTimeout(begin, 400);   // 指は長押ししてから
+    });
+    n.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pointer) return;
+      lastY = e.clientY;
+      if (!on && e.pointerType === 'mouse' && Math.abs(lastY - y0) > 5) begin();
+      if (!on && e.pointerType !== 'mouse' && Math.abs(lastY - y0) > 8) { clearTimeout(timer); timer = 0; }
+      if (on) follow();
+    });
+    n.addEventListener('pointerup', function (e) { if (e.pointerId === pointer) stop(true); });
+    n.addEventListener('pointercancel', function (e) { if (e.pointerId === pointer) stop(false); });
+    n.addEventListener('touchmove', function (e) { if (on) e.preventDefault(); }, { passive: false });
+    n.addEventListener('contextmenu', function (e) { if (on || timer) e.preventDefault(); });
+    n.addEventListener('click', function (e) { if (skipClick) { skipClick = false; e.stopImmediatePropagation(); } }, true);
+    document.addEventListener('keydown', function esc(e) {
+      if (!n.isConnected) { document.removeEventListener('keydown', esc); return; }
+      if (e.key === 'Escape') stop(false);
+    });
   }
 
   /* ---------- 予定を見る・消す ---------- */
@@ -171,7 +282,13 @@
     var names = { fixed: '🔒 動かせない予定（固定）', block: '動かせる予定（ブロック）', other: '見るだけの予定' };
     var lines = [time, names[kind] + (ev.calendar ? '：' + ev.calendar : '')];
     if (ev.free) lines.push(ev.free + 'なので、空き時間に数えています');
-    if (kind !== 'other') lines.push(remindText(ev.reminders));
+    if (kind !== 'other') {
+      var c = category(ev);
+      lines.push('種類：' + (c ? c.name : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
+      if (kind === 'fixed' && ev.buffer === 'on' && !ev.free) lines.push('前後に移動・準備時間を' + prefs.buffer + '分ずつ');
+      lines.push(remindText(ev.reminders));
+    }
+    if (kind === 'block' && !ev.locked && !week) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
     if (ev.comment) lines.push('', hasTags(ev.comment) ? plain(ev.comment) : ev.comment);
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
@@ -189,23 +306,25 @@
   $('dYes').onclick = function () {
     var t = open; working($('detail'), true); $('dError').textContent = '';
     ask('deleteEvent', { kind: t.kind, id: t.ev.id, etag: t.ev.etag }).then(function () {
-      $('detail').close(); offerUndo(t); refresh();
+      $('detail').close();
+      toast('消しました：' + t.ev.title, function () {
+        return ask('restoreEvent', { kind: t.kind, id: t.ev.id }).then(function () { go(Core.local(t.ev.start).date); });
+      });
+      refresh();
     }).catch(function (e) { $('dError').textContent = '消せたか確かめられませんでした：' + explain(e); confirmDelete(false); })
       .then(function () { working($('detail'), false); });
   };
 
-  /* ---------- 元に戻す（最後に消した1つだけ） ---------- */
-  var removed = null;
-  function offerUndo(t) {
-    removed = t; $('undo').hidden = !t; $('undoBtn').hidden = false;
-    if (t) $('undoText').textContent = '消しました：' + t.ev.title;
+  /* ---------- 下に出る知らせと「元に戻す」（最後の1回だけ） ---------- */
+  var undo = null;
+  function toast(text, fn) {
+    undo = fn || null;
+    $('undo').hidden = !text; $('undoBtn').hidden = !fn; $('undoText').textContent = text || '';
   }
-  $('undoClose').onclick = function () { offerUndo(null); };
+  $('undoClose').onclick = function () { toast(''); };
   $('undoBtn').onclick = function () {
-    var t = removed; working($('undo'), true); $('undoText').textContent = '戻しています…';
-    ask('restoreEvent', { kind: t.kind, id: t.ev.id }).then(function () {
-      offerUndo(null); go(Core.local(t.ev.start).date);
-    }).catch(function (e) { $('undoText').textContent = '戻せませんでした：' + explain(e); })
+    var fn = undo; working($('undo'), true); $('undoText').textContent = '戻しています…';
+    fn().then(function () { toast(''); }, function (e) { $('undoText').textContent = '戻せませんでした：' + explain(e); })
       .then(function () { working($('undo'), false); });
   };
 
@@ -235,22 +354,34 @@
     var a = new Uint8Array(16); crypto.getRandomValues(a);
     return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
-  function kindNow() { return draft.ev ? draft.kind : $('eForm').elements.kind.value; }
+  function kindNow() { return $('eForm').elements.kind.value; }
   function showNote() {
     var fixed = kindNow() === 'fixed', mine = !draft.ev || draft.ev.mark.app === 'techou';
-    $('eRemindBox').hidden = !(fixed && !mine);
-    $('eNote').textContent = !fixed ? '動かせる予定には通知を付けません。' : mine ? '通知が3つ付きます（24時間前・1時間前・15分前）。' : '';
+    var turn = !!draft.ev && kindNow() !== draft.kind;   // 固定⇔ブロックの切り替え
+    $('eRemindBox').hidden = !(fixed && !mine && !turn);
+    $('eBufferBox').hidden = !fixed;
+    $('eNote').textContent = !fixed ? (turn ? '動かせる予定に変えると、通知はなくなります。' : '動かせる予定には通知を付けません。') : mine || turn ? '通知が3つ付きます（24時間前・1時間前・15分前）。' : '';
   }
-  $('eKind').onchange = showNote;
+  $('eKind').onchange = function () {
+    if (draft.ev) $('eBuffer').checked = kindNow() === draft.kind ? draft.was.buffer === 'on' : true;
+    showNote();
+  };
 
-  function edit(ev, kind, start, minutes) {
-    if (ev && ev.comment === undefined) { $('message').textContent = OLD_GAS; window.scrollTo(0, 0); return; }
-    var at = ev ? Core.local(ev.start) : { date: date, minute: start };
+  function edit(ev, kind, start, minutes, day) {
+    var at = ev ? Core.local(ev.start) : { date: day || date, minute: start };
     var len = ev ? (Date.parse(ev.end) - Date.parse(ev.start)) / 60000 : minutes;
-    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, start: at.minute, len: len, comment: ev.comment } };
+    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, start: at.minute, len: len, comment: ev.comment, category: ev.mark.category, matrix: ev.mark.matrix, buffer: ev.buffer } };
     $('eHead').textContent = ev ? '予定を直す' : '予定を追加';
     $('eTitle').value = ev ? ev.title : '';
-    $('eKind').hidden = !!ev; $('eForm').elements.kind.value = kind;
+    $('eCat').textContent = ''; option($('eCat'), '', 'なし');
+    prefs.categories.forEach(function (c) { option($('eCat'), c.id, c.name); });
+    if (ev && ev.mark.category && !category(ev)) option($('eCat'), ev.mark.category, '（消した種類）');
+    $('eCat').value = ev ? ev.mark.category : '';
+    $('eMatrix').textContent = ''; MATRIX.forEach(function (t, i) { option($('eMatrix'), i || '', t); });
+    $('eMatrix').value = ev ? ev.mark.matrix : '';
+    $('eBuffer').checked = ev ? ev.buffer === 'on' : true;
+    $('eBufferText').textContent = '前後に移動・準備時間を' + prefs.buffer + '分ずつ取る';
+    $('eForm').elements.kind.value = kind;
     $('eDate').value = at.date; fillStart(at.minute); fillLength(len);
     var rich = !!ev && hasTags(ev.comment);
     $('eComment').value = ev ? (rich ? plain(ev.comment) : ev.comment) : '';
@@ -268,50 +399,101 @@
     var title = $('eTitle').value.trim(), start = Number($('eStart').value), len = Number($('eLen').value);
     if (!title) { $('eError').textContent = '名前を入れてください'; $('eTitle').focus(); return; }
     var day = $('eDate').value, comment = $('eComment').value, was = draft.was;
-    var body = { kind: kindNow(), id: draft.id };
+    var body = { kind: was ? draft.kind : kindNow(), id: draft.id };
+    var extra = { category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && $('eBuffer').checked ? 'on' : 'off' };
+    Object.keys(extra).forEach(function (k) { if (!was || extra[k] !== was[k]) body[k] = extra[k]; });
+    if (was && kindNow() !== draft.kind) body.toKind = kindNow();
     if (was) {                               // 変えた項目だけを送る
       body.etag = draft.ev.etag;
       if (title !== was.title) body.title = title;
       if (!$('eComment').readOnly && comment !== was.comment) body.comment = comment;
     } else { body.title = title; body.comment = comment; }
     if (!was || day !== was.date || start !== was.start || len !== was.len) {
-      if (start % 15 || len % 15) { $('eError').textContent = '日時を変えるときは、開始と長さを15分単位で選んでください'; return; }
+      if ((start % 15 && !(was && start === was.start)) || (len % 15 && !(was && len === was.len))) { $('eError').textContent = '日時を変えるときは、開始と長さを15分単位で選んでください'; return; }
       body.date = day; body.time = ('0' + Core.hm(start)).slice(-5); body.minutes = len;
     }
     if ($('eRemind').checked && !$('eRemindBox').hidden) body.remind = true;
     if (was && Object.keys(body).length === 3) { $('editor').close(); return; }   // 何も変えていない
     working($('editor'), true); $('eSave').textContent = '保存中…'; $('eError').textContent = '';
     ask(was ? 'updateEvent' : 'createEvent', body).then(function () {
-      $('editor').close(); go(day);
+      $('editor').close(); toast(''); go(day);
     }).catch(function (err) { $('eError').textContent = '保存できたか確かめられませんでした：' + explain(err); })
       .then(function () { working($('editor'), false); $('eSave').textContent = '保存'; });
   };
 
   $('add').onclick = function () {
-    if (!ready()) { openSettings(true); return; }
+    if (!ready() || !prefs) { openSettings(true); return; }
     var n = Core.now(), start = date === n.date ? Math.min(Math.ceil(n.minute / 15) * 15, 1425) : 9 * 60;
     edit(null, 'block', start, 30);
   };
 
   function drawNow() {
-    var line = $('timeline'), old = line.querySelector('.now'), n = Core.now();
+    var line = $('timeline'), old = line.querySelector('.now'), n = Core.now(), d = line.dataset;
     if (old) old.remove();
-    if (shown !== n.date || n.minute < line.dataset.first || n.minute > line.dataset.last) return;
-    el('now', '', line).style.top = (n.minute - line.dataset.first) * PX + 'px';
+    if (!line.firstChild || n.minute < d.first || n.minute > d.last) return;
+    var i = Math.round((Date.parse(n.date) - Date.parse(d.from)) / 86400000);
+    if (i < 0 || i >= d.days) return;
+    el('now', '', line.querySelectorAll('.col')[i]).style.top = (n.minute - d.first) * d.px + 'px';
   }
 
   /* ---------- 操作 ---------- */
   function go(d) { date = d; refresh(); }
-  $('prev').onclick = function () { go(Core.addDays(date, -1)); };
-  $('next').onclick = function () { go(Core.addDays(date, 1)); };
+  function setView(w, d) { week = w; keep('techou.view', w ? 'week' : 'day'); scrolled = false; window.scrollTo(0, 0); go(d || date); }
+  $('toDay').onclick = function () { if (week) setView(false); };
+  $('toWeek').onclick = function () { if (!week) setView(true); };
+  $('prev').onclick = function () { go(Core.addDays(date, week ? -7 : -1)); };
+  $('next').onclick = function () { go(Core.addDays(date, week ? 7 : 1)); };
   $('today').onclick = function () { scrolled = false; go(Core.now().date); };
   $('reload').onclick = refresh;
   $('date').onchange = function () { if (this.value) go(this.value); else this.value = date; };
   $('date').onclick = function () { try { this.showPicker(); } catch (e) { /* 使えないブラウザはそのまま */ } };
 
+  /* ---------- 設定 ---------- */
+  var HUES = [[25, '赤'], [55, '橙'], [90, '黄'], [125, '黄緑'], [150, '緑'], [195, '青緑'], [250, '青'], [295, '紫'], [340, '桃']];
+  function catRow(c) {
+    var row = el('cat', '', $('cats')); row.dataset.id = c.id;
+    var dot = el('dot', '', row);
+    var name = document.createElement('input'); name.type = 'text'; name.maxLength = 20; name.value = c.name; name.setAttribute('aria-label', '種類の名前');
+    var hue = document.createElement('select'); hue.setAttribute('aria-label', '色');
+    HUES.forEach(function (h) { option(hue, h[0], h[1]); });
+    hue.value = c.hue; if (!hue.value) { option(hue, c.hue, 'そのほか'); hue.value = c.hue; }
+    hue.onchange = function () { dot.style.setProperty('--h', hue.value); }; hue.onchange();
+    var del = document.createElement('button'); del.textContent = '×'; del.setAttribute('aria-label', (c.name || '新しい種類') + 'を消す');
+    del.onclick = function () { row.remove(); $('catAdd').disabled = false; };
+    row.appendChild(name); row.appendChild(hue); row.appendChild(del);
+    $('catAdd').disabled = $('cats').children.length >= 12;
+    return name;
+  }
+  $('catAdd').onclick = function () {
+    var used = Array.prototype.map.call($('cats').querySelectorAll('select'), function (s) { return Number(s.value); });
+    var free = HUES.filter(function (h) { return used.indexOf(h[0]) < 0; })[0] || HUES[0];
+    catRow({ id: 'c' + newId().slice(0, 12), name: '', hue: free[0] }).focus();
+  };
+  function fillPrefs() {
+    $('prefs').hidden = !prefs; if (!prefs) return;
+    $('cats').textContent = ''; $('catAdd').disabled = false; prefs.categories.forEach(catRow);
+    $('pFrom').textContent = $('pTo').textContent = $('pBuffer').textContent = '';
+    for (var m = 0; m <= 1440; m += 30) { if (m < 1440) option($('pFrom'), m, Core.hm(m)); if (m) option($('pTo'), m, Core.hm(m)); }
+    [5, 10, 15, 20, 30, 45, 60].forEach(function (b) { option($('pBuffer'), b, '前後' + b + '分'); });
+    $('pFrom').value = prefs.dayFrom; $('pTo').value = prefs.dayTo; $('pBuffer').value = prefs.buffer;
+    $('prefMsg').textContent = '';
+  }
+  $('prefSave').onclick = function () {
+    var s = { dayFrom: Number($('pFrom').value), dayTo: Number($('pTo').value), buffer: Number($('pBuffer').value) };
+    s.categories = Array.prototype.map.call($('cats').children, function (row) {
+      return { id: row.dataset.id, name: row.querySelector('input').value.trim(), hue: Number(row.querySelector('select').value) };
+    });
+    if (s.categories.some(function (c) { return !c.name; })) { $('prefMsg').textContent = '名前が空の種類があります。名前を入れるか、× で消してください'; return; }
+    if (s.dayTo - s.dayFrom < 60) { $('prefMsg').textContent = '数え終わりは、数え始めの1時間以上あとにしてください'; return; }
+    working($('prefs'), true); $('prefMsg').textContent = '';
+    ask('saveSettings', { settings: s }).then(function (r) { prefs = r.settings; openSettings(false); refresh(); })
+      .catch(function (e) { $('prefMsg').textContent = '保存できませんでした：' + explain(e); })
+      .then(function () { working($('prefs'), false); $('catAdd').disabled = $('cats').children.length >= 12; });
+  };
+
   function openSettings(open) {
     $('settings').hidden = !open; $('gear').setAttribute('aria-expanded', String(open));
-    if (open) { $('url').value = load(KEY_URL); $('token').value = load(KEY_TOKEN); $('saveMsg').textContent = ''; window.scrollTo(0, 0); }
+    if (open) { fillPrefs(); $('url').value = load(KEY_URL); $('token').value = load(KEY_TOKEN); $('saveMsg').textContent = ''; window.scrollTo(0, 0); }
   }
   $('gear').onclick = function () { openSettings($('settings').hidden); };
   $('save').onclick = function () {
@@ -326,7 +508,7 @@
 
   // 開き直したとき、1分以上たっていたら読み直す
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && ready() && Date.now() - loadedAt > 60000) refresh();
+    if (!document.hidden && ready() && !saving && Date.now() - loadedAt > 60000) refresh();
   });
   setInterval(drawNow, 60000);
   refresh();

@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#fffefa">
 <title>手帳</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="techou.css">
 </head>
 <body>
@@ -13,14 +16,34 @@
     <button id="prev" aria-label="前の日">‹</button>
     <label class="day"><span id="label"></span><input id="date" type="date" aria-label="日付を選ぶ"></label>
     <button id="next" aria-label="次の日">›</button>
-    <button id="today" class="text">今日</button>
     <button id="reload" aria-label="読み直す">↻</button>
-    <button id="gear" aria-label="つなぎ先の設定" aria-expanded="false">⚙</button>
+    <button id="gear" aria-label="設定" aria-expanded="false">⚙</button>
   </div>
-  <p id="summary" class="summary" role="status"></p>
+  <div class="bar second">
+    <div class="switch" role="group" aria-label="表示の切り替え">
+      <button id="toDay" aria-pressed="true">日</button><button id="toWeek" aria-pressed="false">週</button>
+    </div>
+    <p id="summary" class="summary" role="status"></p>
+    <button id="today" class="text">今日</button>
+  </div>
 </header>
 
 <section id="settings" class="settings" hidden>
+  <div id="prefs" hidden>
+    <h2>種類と色</h2>
+    <div id="cats"></div>
+    <button id="catAdd" class="text">＋ 種類を増やす</button>
+    <p>種類を消しても、予定は消えません。その予定は「種類なし」の灰色になります。</p>
+    <h2>空き時間</h2>
+    <div class="line">
+      <label>数え始め<select id="pFrom"></select></label>
+      <label>数え終わり<select id="pTo"></select></label>
+      <label>移動・準備時間<select id="pBuffer"></select></label>
+    </div>
+    <p id="prefMsg" class="error" role="alert"></p>
+    <button id="prefSave" class="main">設定を保存</button>
+    <hr>
+  </div>
   <h2>つなぎ先</h2>
   <p>URL と合言葉は、この端末のブラウザの中にだけ保存します。</p>
   <label>GAS ウェブアプリの URL（/exec で終わる）
@@ -28,13 +51,13 @@
   <label>合言葉
     <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
   <p id="saveMsg" class="error" role="alert"></p>
-  <button id="save" class="main">保存して開く</button>
+  <button id="save" class="main">つなぎ先を保存</button>
   <p><a href="check.html">接続の確認ページを開く</a></p>
 </section>
 
 <main id="day">
   <div id="message" class="error" role="alert"></div>
-  <div id="allday" class="allday"></div>
+  <div id="heads" class="heads"></div>
   <div id="timeline" class="timeline"></div>
 </main>
 
@@ -68,7 +91,7 @@
     <h2 id="eHead"></h2>
     <label>名前<input id="eTitle" type="text" maxlength="200" autocomplete="off"></label>
     <fieldset id="eKind">
-      <legend>種類</legend>
+      <legend>動かせるか</legend>
       <label><input type="radio" name="kind" value="block"> 動かせる予定</label>
       <label><input type="radio" name="kind" value="fixed"> 🔒 動かせない予定</label>
     </fieldset>
@@ -77,8 +100,13 @@
       <label>開始<select id="eStart"></select></label>
       <label>長さ<select id="eLen"></select></label>
     </div>
-    <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="3" maxlength="4000"></textarea></label>
+    <div class="pair">
+      <label>種類<select id="eCat"></select></label>
+      <label>マトリックス<select id="eMatrix"></select></label>
+    </div>
+    <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="2" maxlength="4000"></textarea></label>
     <p id="eCommentNote" class="note" hidden>文字の飾りやリンクが入っているので、コメントは Google カレンダーで直してください。</p>
+    <label id="eBufferBox" class="check"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
     <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> 通知を3つにする（24時間前・1時間前・15分前）。今の通知と入れ替わります</label>
     <p id="eNote" class="note"></p>
     <p id="eError" class="error" role="alert"></p>

@@ -4,76 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>手帳アプリ 接続確認</title>
-<link rel="stylesheet" href="style.css">
+<title>手帳</title>
+<link rel="stylesheet" href="techou.css">
 </head>
 <body>
 <header>
-  <h1>手帳アプリ 接続確認（Phase 0）</h1>
-  <p class="note">予定の中身はこのページにもGitHubにも保存しません。合言葉とGASのURLは、この端末のブラウザの中にだけ保存します。</p>
+  <div class="bar">
+    <button id="prev" aria-label="前の日">‹</button>
+    <label class="day"><span id="label"></span><input id="date" type="date" aria-label="日付を選ぶ"></label>
+    <button id="next" aria-label="次の日">›</button>
+    <button id="today" class="text">今日</button>
+    <button id="reload" aria-label="読み直す">↻</button>
+    <button id="gear" aria-label="つなぎ先の設定" aria-expanded="false">⚙</button>
+  </div>
+  <p id="summary" class="summary" role="status"></p>
 </header>
 
-<section>
-  <h2>1. つなぎ先</h2>
+<section id="settings" class="settings" hidden>
+  <h2>つなぎ先</h2>
+  <p>URL と合言葉は、この端末のブラウザの中にだけ保存します。</p>
   <label>GAS ウェブアプリの URL（/exec で終わる）
-    <input id="url" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
-  </label>
+    <input id="url" type="url" autocomplete="off" spellcheck="false"></label>
   <label>合言葉
-    <input id="token" type="password" autocomplete="off" spellcheck="false">
-  </label>
-  <div class="row">
-    <button id="save">この端末に保存</button>
-    <button id="forget" class="sub">保存を消す</button>
-  </div>
-  <p id="saveMsg" class="msg"></p>
+    <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+  <p id="saveMsg" class="error" role="alert"></p>
+  <button id="save" class="main">保存して開く</button>
+  <p><a href="check.html">接続の確認ページを開く</a></p>
 </section>
 
-<section>
-  <h2>2. GAS に接続</h2>
-  <div class="row">
-    <button id="ping">接続を試す</button>
-    <button id="pingWrong" class="sub">わざと違う合言葉で試す</button>
-  </div>
-  <pre id="pingOut" class="out"></pre>
-</section>
+<main id="day">
+  <div id="message" class="error" role="alert"></div>
+  <div id="allday" class="allday"></div>
+  <div id="timeline" class="timeline"></div>
+</main>
 
-<section>
-  <h2>3. 予定を読む・作る・消す</h2>
-  <label>日付 <input id="date" type="date"></label>
-  <div class="row">
-    <button id="list">この日の予定を読む</button>
-  </div>
-  <div id="events"></div>
-  <h3>テスト予定を作る（テスト用カレンダーにだけ入ります）</h3>
-  <div class="row">
-    <label class="inline">時刻 <input id="time" type="time" step="900" value="10:00"></label>
-    <label class="inline">長さ
-      <select id="minutes"><option>15</option><option selected>30</option><option>45</option><option>60</option></select> 分
-    </label>
-  </div>
-  <label>タイトル（架空の内容で）<input id="title" type="text" value="架空の打ち合わせ準備" maxlength="100"></label>
-  <div class="row"><button id="create">テスト予定を作る</button></div>
-  <pre id="eventOut" class="out"></pre>
-</section>
+<dialog id="detail" aria-labelledby="dTitle">
+  <h2 id="dTitle"></h2>
+  <p id="dText"></p>
+  <form method="dialog"><button class="main">閉じる</button></form>
+</dialog>
 
-<section>
-  <h2>4. 音声入力（Web Speech API）</h2>
-  <p class="note warn">話した音声は、文字にするために Google のサーバーへ送られます。<b>架空の文だけ</b>話してください（例：「明日の10時から30分、打ち合わせ準備」）。</p>
-  <ul id="speechInfo" class="info"></ul>
-  <label class="inline check"><input id="local" type="checkbox"> 端末の中だけで文字にする（使える場合のみ）</label>
-  <div class="row">
-    <button id="mic" class="mic">🎤 話す</button>
-  </div>
-  <p id="micState" class="msg"></p>
-  <div id="heard" class="heard"></div>
-  <pre id="micOut" class="out"></pre>
-</section>
-
-<section>
-  <h2>5. この端末の情報</h2>
-  <ul id="envInfo" class="info"></ul>
-</section>
-
-<script src="app.js"></script>
+<script src="core.js"></script>
+<script src="techou.js"></script>
 </body>
 </html>

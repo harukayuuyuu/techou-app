@@ -1,0 +1,65 @@
+// 手帳アプリ：時刻と空き時間の計算（画面に触らない部分だけ。自動テストの対象）
+// 時刻は「その日の0時からの分」で扱う。日本時間だけを想定
+var Core = (function () {
+  'use strict';
+  var STEP = 15, DAY = 1440;
+
+  function dayStart(date) { return Date.parse(date + 'T00:00:00+09:00'); }
+  function clamp(n) { return Math.max(0, Math.min(DAY, n)); }
+
+  // 予定 → その日の中での開始・終了（日をまたぐ分は切る）
+  function span(ev, date) {
+    var z = dayStart(date);
+    return { start: clamp((Date.parse(ev.start) - z) / 60000), end: clamp((Date.parse(ev.end) - z) / 60000) };
+  }
+
+  // busy の間の空き。15分単位で内側に丸める
+  function gaps(busy, from, to) {
+    var out = [], at = from;
+    function push(a, b) {
+      a = Math.ceil(a / STEP) * STEP; b = Math.floor(b / STEP) * STEP;
+      if (b - a >= STEP) out.push({ start: a, end: b });
+    }
+    busy.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (b) {
+      if (b.end <= b.start) return;
+      if (b.start > at) push(at, Math.min(b.start, to));
+      at = Math.max(at, b.end);
+    });
+    if (at < to) push(at, to);
+    return out;
+  }
+
+  // 重なる予定を横に分ける。lane＝何列目、lanes＝全部で何列
+  function lanes(items) {
+    var sorted = items.slice().sort(function (a, b) { return a.start - b.start || b.end - a.end; });
+    var group = [], ends = [], groupEnd = -1;
+    function close() { group.forEach(function (x) { x.lanes = ends.length; }); group = []; ends = []; }
+    sorted.forEach(function (x) {
+      if (x.start >= groupEnd) close();
+      var i = 0;
+      while (i < ends.length && ends[i] > x.start) i++;
+      ends[i] = x.end; x.lane = i; group.push(x);
+      groupEnd = Math.max(groupEnd, x.end);
+    });
+    close();
+    return sorted;
+  }
+
+  function hm(m) { return Math.floor(m / 60) + ':' + ('0' + Math.floor(m % 60)).slice(-2); }
+  function parseHM(s) { var p = s.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+  function duration(m) {
+    var h = Math.floor(m / 60), r = m % 60;
+    return (h ? h + '時間' : '') + (r || !h ? r + '分' : '');
+  }
+  function addDays(date, n) { return new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+  function dateLabel(date) {
+    var d = new Date(date + 'T00:00:00Z');
+    return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日（' + '日月火水木金土'.charAt(d.getUTCDay()) + '）';
+  }
+  // 日本時間での今日の日付と、今の時刻（分）
+  function now() {
+    var j = new Date(Date.now() + 9 * 3600000);
+    return { date: j.toISOString().slice(0, 10), minute: j.getUTCHours() * 60 + j.getUTCMinutes() };
+  }
+  return { span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, now: now };
+})();

@@ -49,7 +49,7 @@
     $('summary').textContent = '読み込み中…';
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      if (!(r.api >= 3)) throw new Error(OLD_GAS);
+      if (!(r.api >= 4)) throw new Error(OLD_GAS);
       loadedAt = Date.now(); prefs = r.settings;
       render(r); shown = key;
       $('day').classList.remove('loading');
@@ -290,11 +290,15 @@
     }
     if (kind === 'block' && !ev.locked && !week) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
     if (ev.comment) lines.push('', hasTags(ev.comment) ? plain(ev.comment) : ev.comment);
+    if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
     $('dText').textContent = lines.join('\n');
     $('dError').textContent = '';
     $('dEdit').hidden = $('dDelete').hidden = kind === 'other' || !!ev.locked;
+    $('dEdit').textContent = ev.repeat ? 'この日だけ直す' : '直す';
+    $('dDelete').textContent = ev.repeat ? 'この日だけ消す' : '消す';
+    $('dAsk').textContent = ev.repeat ? 'この日の分だけを消しますか？ほかの日の予定は残ります。' : 'この予定を消しますか？';
     confirmDelete(false);
     $('detail').showModal();
   }
@@ -371,7 +375,9 @@
     var at = ev ? Core.local(ev.start) : { date: day || date, minute: start };
     var len = ev ? (Date.parse(ev.end) - Date.parse(ev.start)) / 60000 : minutes;
     draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, start: at.minute, len: len, comment: ev.comment, category: ev.mark.category, matrix: ev.mark.matrix, buffer: ev.buffer } };
-    $('eHead').textContent = ev ? '予定を直す' : '予定を追加';
+    var repeat = !!ev && ev.repeat;
+    $('eHead').textContent = repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
+    $('eRepeat').hidden = !repeat; $('eKind').hidden = repeat;   // 1回分だけをほかのカレンダーへは移せない
     $('eTitle').value = ev ? ev.title : '';
     $('eCat').textContent = ''; option($('eCat'), '', 'なし');
     prefs.categories.forEach(function (c) { option($('eCat'), c.id, c.name); });

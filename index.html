@@ -77,7 +77,7 @@
     <button id="dClose" class="text">閉じる</button>
   </div>
   <div id="dConfirm" hidden>
-    <p><b>この予定を消しますか？</b>
+    <p><b id="dAsk"></b>
 消したあと、1回だけ元に戻せます。</p>
     <div class="row">
       <button id="dYes" class="main red">消す</button>
@@ -89,6 +89,7 @@
 <dialog id="editor" aria-labelledby="eHead">
   <form id="eForm">
     <h2 id="eHead"></h2>
+    <p id="eRepeat" class="note" hidden>🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。</p>
     <label>名前<input id="eTitle" type="text" maxlength="200" autocomplete="off"></label>
     <fieldset id="eKind">
       <legend>動かせるか</legend>

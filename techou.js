@@ -67,7 +67,13 @@
 
   /* ---------- 表示 ---------- */
   var MATRIX = ['未分類', '① 緊急で重要', '② 緊急ではないが重要 ⭐', '③ 緊急だが重要ではない', '④ どちらでもない'];
-  var MARK = ['未分類', '①', '②⭐', '③', '④'];
+  var MARK = ['未分類', '①', '②', '③', '④'];
+  // ②（緊急ではないが重要）は特別扱い。予定のいちばん前に、大きめの⭐を付ける（要件 §4）
+  function star(node, mark) {
+    if (mark !== 2) return;
+    var b = document.createElement('b'); b.className = 'star'; b.textContent = '⭐'; b.setAttribute('aria-hidden', 'true');
+    node.insertBefore(b, node.firstChild);
+  }
 
   // マウス・指・キーボードのどれでも押せるようにする
   function press(node, fn) {
@@ -122,8 +128,8 @@
       }
       m.allday.forEach(function (x) {
         var pale = x.kind === 'other' || !!x.ev.free, no = pale ? 0 : Number(x.ev.mark.matrix) || 0;
-        var chip = el('chip ' + (pale ? 'other' : x.kind), (no ? MARK[no] : '') + (x.kind === 'fixed' && !small ? '🔒' : '') + x.ev.title, head);
-        if (!pale) paint(chip, x.ev);
+        var chip = el('chip ' + (pale ? 'other' : x.kind), (no && !(small && no === 2) ? MARK[no] : '') + (x.kind === 'fixed' && !small ? '🔒' : '') + x.ev.title, head);
+        if (!pale) { paint(chip, x.ev); star(chip, no); }
         press(chip, function () { detail(x.ev, x.kind, allDayText(x.ev)); });
       });
       var col = el('col', '', line);
@@ -168,12 +174,13 @@
         var span = Core.hm(x.real.start) + '–' + Core.hm(x.real.end);
         if (!pale) paint(n, x.ev);
         if (view.small) {
-          n.textContent = pale ? '' : (mark ? MARK[mark] : '') + x.ev.title;
+          n.textContent = pale ? '' : (mark && mark !== 2 ? MARK[mark] : '') + x.ev.title;   // 週では②は⭐だけ
         } else {
           if (!pale) { var k = document.createElement('i'); k.textContent = MARK[mark]; n.appendChild(k); }
           var time = document.createElement('time'); time.textContent = span; n.appendChild(time);
           n.appendChild(document.createTextNode((x.kind === 'fixed' ? '🔒' : '') + x.ev.title));
         }
+        if (!pale) star(n, mark);
         n.setAttribute('aria-label', (view.small ? Core.dateLabel(m.date) : '') + span + ' ' + x.ev.title + (pale ? '' : '、' + (x.kind === 'fixed' ? '動かせない予定' : '動かせる予定') + '、' + MATRIX[mark]));
         press(n, function () { detail(x.ev, x.kind, when(x.ev)); });
         place(n, x.start, x.end);

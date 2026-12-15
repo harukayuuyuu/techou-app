@@ -160,3 +160,10 @@ dialog p { overflow-wrap: anywhere; }
 #editor .days label:has(:checked) { background: var(--green); border-color: var(--green); color: #fff; font-weight: bold; }
 #editor .days label:has(:disabled) { cursor: default; }
 #editor .days label:has(:focus-visible) { outline: 3px solid #7fb39a; outline-offset: 1px; }
+/* ②の⭐ */
+.star { font-size: 22px; line-height: 1; vertical-align: -4px; margin-right: 4px; font-weight: normal; }
+.mid .star { font-size: 18px; vertical-align: -3px; }
+.short .star { font-size: 14px; vertical-align: -1px; }
+.chip .star { font-size: 18px; vertical-align: -2px; }
+.week .star { font-size: 14px; vertical-align: -2px; margin-right: 1px; }
+.week .chip .star { font-size: 12px; vertical-align: -1px; }

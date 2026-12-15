@@ -167,3 +167,9 @@ dialog p { overflow-wrap: anywhere; }
 .chip .star { font-size: 18px; vertical-align: -2px; }
 .week .star { font-size: 14px; vertical-align: -2px; margin-right: 1px; }
 .week .chip .star { font-size: 12px; vertical-align: -1px; }
+/* コメントの中のリンク */
+#dComment { border-top: 1px solid var(--line); padding-top: 10px; white-space: pre-wrap; }
+#dComment a { color: #1f5fa8; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #1f5fa8; color: #fff; text-decoration: none; overflow-wrap: anywhere; }
+.go:hover { background: #184b86; }

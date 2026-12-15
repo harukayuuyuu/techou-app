@@ -108,5 +108,29 @@ var Core = (function () {
     return lines.length ? '次の時間が空いています。\n' + lines.join('\n') : '';
   }
 
-  return { freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  // 文章を、ふつうの文字とリンクに分ける。http と https だけをリンクにする
+  function links(text) {
+    var out = [], at = 0, re = /https?:\/\/[!-\x7e]+/gi, m;
+    while ((m = re.exec(text))) {
+      var url = m[0].replace(/["'<>].*$/, '').replace(/[.,;:!?)\]}]+$/, ''), u;
+      try { u = new URL(url); } catch (e) { continue; }
+      if (m.index > at) out.push({ text: text.slice(at, m.index) });
+      out.push({ text: url, url: u.href, label: linkLabel(u) });
+      at = m.index + url.length; re.lastIndex = at;
+    }
+    if (at < text.length) out.push({ text: text.slice(at) });
+    return out;
+  }
+  // 行き先の名前。まぎらわしい偽のアドレスを「Zoom」と出さないよう、サイトの名前をきちんと比べる
+  function linkLabel(u) {
+    var h = u.hostname.toLowerCase();
+    function is(d) { return h === d || h.slice(-d.length - 1) === '.' + d; }
+    if (is('zoom.us')) return '🎥 Zoom を開く';
+    if (h === 'meet.google.com') return '🎥 Meet を開く';
+    if (h === 'teams.microsoft.com' || h === 'teams.live.com') return '🎥 Teams を開く';
+    if (h === 'maps.app.goo.gl' || /^maps\.google\.(com|co\.jp)$/.test(h) || (/^(www\.)?google\.(com|co\.jp)$/.test(h) && /^\/maps(\/|$)/.test(u.pathname)) || (h === 'goo.gl' && /^\/maps\//.test(u.pathname))) return '🗺 地図を開く';
+    return '🔗 ' + h + ' を開く';
+  }
+
+  return { links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

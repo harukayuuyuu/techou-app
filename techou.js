@@ -283,7 +283,31 @@
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
-  function plain(html) { return new DOMParser().parseFromString(html.replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n'), 'text/html').body.textContent; }
+  function plain(html) {
+    var body = new DOMParser().parseFromString(html.replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n'), 'text/html').body;
+    body.querySelectorAll('a[href]').forEach(function (a) {   // 文字に付いたリンクは、行き先のアドレスも出す
+      var to = a.getAttribute('href');
+      if (/^https?:/i.test(to) && a.textContent.trim() !== to) a.textContent += ' ' + to + ' ';
+    });
+    return body.textContent;
+  }
+  function anchor(x, text, cls) {
+    var a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = text;
+    if (cls) a.className = cls;
+    return a;
+  }
+  // コメントの中のリンクを押せるようにし、上に大きなボタンも並べる（同じ行き先は1つ、5つまで）
+  function showComment(text) {
+    var box = $('dComment'), top = $('dLinks'), seen = {};
+    box.textContent = top.textContent = ''; box.hidden = !text;
+    Core.links(text).forEach(function (x) {
+      if (!x.url) { box.appendChild(document.createTextNode(x.text)); return; }
+      box.appendChild(anchor(x, x.text));
+      if (!seen[x.url] && top.children.length < 5) top.appendChild(anchor(x, x.label, 'go'));
+      seen[x.url] = true;
+    });
+    top.hidden = !top.children.length;
+  }
   function hasTags(s) { return /<\/?[a-z][^>]*>/i.test(s); }
   function remindText(ev) {
     var r = ev.reminders;
@@ -308,11 +332,11 @@
     }
     if (kind === 'block' && !ev.locked && !week && !ev.allDay) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
     if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
-    if (ev.comment) lines.push('', hasTags(ev.comment) ? plain(ev.comment) : ev.comment);
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
     $('dText').textContent = lines.join('\n');
+    showComment(ev.comment ? (hasTags(ev.comment) ? plain(ev.comment) : ev.comment) : '');
     $('dError').textContent = '';
     $('dEdit').hidden = $('dDelete').hidden = kind === 'other' || !!ev.locked;
     $('dEdit').textContent = ev.repeat ? 'この日だけ直す' : '直す';

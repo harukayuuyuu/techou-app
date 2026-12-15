@@ -104,6 +104,7 @@
       <label>日付<input id="eDate" type="date" required></label>
       <label id="eEndBox">終わりの日<input id="eEnd" type="date"></label>
     </div>
+    <label id="eAwayBox" class="check"><input id="eAway" type="checkbox"> この日は「空きを送る」に入れない（旅行・休みなど）。自分の予定は入れられます</label>
     <div id="eTimes" class="pair">
       <label>開始<select id="eStart"></select></label>
       <label>長さ<select id="eLen"></select></label>
@@ -153,7 +154,7 @@
     <label class="check"><input id="sSkip" type="checkbox"> 土日をのぞく</label>
   </div>
   <label>送る文章（直せます）<textarea id="sText" rows="8"></textarea></label>
-  <p class="note">予定の名前は入りません。動かせる予定が入っている時間も、空きに数えません。</p>
+  <p class="note">予定の名前は入りません。動かせる予定が入っている時間と、旅行・休みなどの日は書きません。</p>
   <p id="sMsg" class="error" role="alert"></p>
   <div class="row">
     <button id="sCopy" class="main" type="button">コピー</button>

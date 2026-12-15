@@ -98,7 +98,9 @@ var Core = (function () {
     for (var i = 0; i < count; i++) {
       var d = addDays(from, i), wd = new Date(d + 'T00:00:00Z').getUTCDay();
       if (d < o.now.date || (o.skipWeekend && (wd === 0 || wd === 6))) continue;
-      var list = dayModel(r, d, set).gaps.map(function (g) {
+      var model = dayModel(r, d, set);
+      if (model.allday.some(function (x) { return x.ev.away === 'on'; })) continue;   // 旅行・休みなど
+      var list = model.gaps.map(function (g) {
         return { start: d === o.now.date ? Math.max(g.start, Math.ceil(o.now.minute / STEP) * STEP) : g.start, end: g.end };
       }).filter(function (g) { return g.end - g.start >= o.min; });
       if (list.length) lines.push(dateLabel(d) + ' ' + list.map(function (g) { return hm(g.start) + '〜' + hm(g.end); }).join('、'));

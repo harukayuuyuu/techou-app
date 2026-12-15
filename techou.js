@@ -50,7 +50,7 @@
     $('summary').textContent = '読み込み中…';
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
-      if (!(r.api >= 6)) throw new Error(OLD_GAS);
+      if (!(r.api >= 7)) throw new Error(OLD_GAS);
       loadedAt = Date.now(); prefs = r.settings; $('free').hidden = false;
       render(r); shown = key;
       $('day').classList.remove('loading');
@@ -300,6 +300,7 @@
       lines.push(remindText(ev));
     }
     if (kind === 'block' && !ev.locked && !week && !ev.allDay) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
+    if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
     if (ev.comment) lines.push('', hasTags(ev.comment) ? plain(ev.comment) : ev.comment);
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
@@ -394,7 +395,7 @@
   function showNote() {
     var all = $('eAll').checked, fixed = kindNow() === 'fixed', mine = !draft.ev || draft.ev.mark.app === 'techou';
     var turn = !!draft.ev && kindNow() !== draft.kind;   // 固定⇔ブロックの切り替え
-    $('eTimes').hidden = all; $('eEndBox').hidden = !all;
+    $('eTimes').hidden = all; $('eEndBox').hidden = $('eAwayBox').hidden = !all;
     $('eRemindBox').hidden = !(fixed && !mine && !turn);
     $('eRemindText').textContent = (all ? '通知を前日の20:00にする。' : '通知を3つにする（24時間前・1時間前・15分前）。') + '今の通知と入れ替わります';
     $('eBufferBox').hidden = !fixed || all;
@@ -413,7 +414,7 @@
     var len = src && !all ? (Date.parse(src.end) - Date.parse(src.start)) / 60000 : src ? 30 : minutes;
     if (copy) { at.minute = Math.floor(at.minute / 15) * 15; len = Math.max(15, Math.min(1440, Math.ceil(len / 15) * 15)); }
     var endDate = all ? Core.addDays(src.end, -1) : at.date, buffer = src ? src.buffer : 'on', comment = (src && src.comment) || '';
-    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, category: mark.category, matrix: mark.matrix, buffer: buffer } };
+    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, category: mark.category, matrix: mark.matrix, buffer: buffer, away: ev.away } };
     var repeat = !!ev && ev.repeat;
     $('eHead').textContent = copy ? '予定を複製' : repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
     $('eLead').textContent = copy ? '日付や時間を変えて保存してください。もとの予定はそのまま残ります。' : repeat ? '🔁 繰り返しの予定です。変わるのはこの日だけで、ほかの日は変わりません。' : '';
@@ -425,7 +426,7 @@
     $('eCat').value = mark.category || '';
     $('eMatrix').textContent = ''; MATRIX.forEach(function (t, i) { option($('eMatrix'), i || '', t); });
     $('eMatrix').value = mark.matrix || '';
-    $('eBuffer').checked = buffer === 'on';
+    $('eBuffer').checked = buffer === 'on'; $('eAway').checked = !!src && src.away === 'on';
     $('eBufferText').textContent = '前後に移動・準備時間を' + prefs.buffer + '分ずつ取る';
     $('eForm').elements.kind.value = kind;
     $('eAll').checked = all; $('eAllBox').hidden = !!ev;   // 時刻あり⇔終日は、あとから入れ替えられない
@@ -449,7 +450,7 @@
     var all = $('eAll').checked, endDay = $('eEnd').value || $('eDate').value;
     var day = $('eDate').value, comment = $('eComment').value, was = draft.was;
     var body = { kind: was ? draft.kind : kindNow(), id: draft.id };
-    var extra = { category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && !all && $('eBuffer').checked ? 'on' : 'off' };
+    var extra = { category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && !all && $('eBuffer').checked ? 'on' : 'off', away: all && $('eAway').checked ? 'on' : 'off' };
     Object.keys(extra).forEach(function (k) { if (!was || extra[k] !== was[k]) body[k] = extra[k]; });
     if (was && kindNow() !== draft.kind) body.toKind = kindNow();
     if (was) {                               // 変えた項目だけを送る

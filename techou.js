@@ -284,7 +284,7 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor', 'finder', 'sender', 'tasks'].forEach(function (id) {
+  ['detail', 'editor', 'finder', 'sender'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
@@ -597,8 +597,8 @@
     ask(was ? 'updateEvent' : 'createEvent', body).then(function (r) {
       $('editor').close(); toast('');
       if (body.taskId) {
-        stopPlacing();
-        toast('置きました：' + title, function () { return ask('deleteEvent', { kind: body.kind, id: body.id, etag: r.event.etag }).then(refresh); });
+        stopPlacing(); if (taskData) updateTasks();
+        toast('置きました：' + title, function () { return ask('deleteEvent', { kind: body.kind, id: body.id, etag: r.event.etag }).then(function () { refresh(); if (taskData) updateTasks(); }); });
       }
       if (body.repeat) toast('繰り返しで入れました：' + title, function () {
         return ask('cancelSeries', { kind: body.kind, id: body.id, etag: r.event.etag }).then(refresh);
@@ -618,15 +618,66 @@
   var STAGE = [['today', '今日'], ['week', '今週'], ['someday', 'いつか'], ['inbox', '箱']];
   var taskData = null, stage = 'today', placing = null, opened = '';
 
-  function tasksOn(on) { $('taskBtn').hidden = !on; document.body.classList.toggle('has-tasks', on); }
+  function tasksOn(on) {
+    if (on === document.body.classList.contains('has-tasks')) return;
+    document.body.classList.toggle('has-tasks', on); $('pages').hidden = !on;
+    if (!on) showPage('plan');
+    layout();
+  }
   function loadTasks() { return ask('getTasks', {}).then(function (r) { taskData = r; return r; }); }
+  function updateTasks() {
+    $('tMsg').textContent = '';
+    if (!taskData) { $('tList').textContent = ''; el('note', '読み込み中…', $('tList')); }
+    return loadTasks().then(drawTasks).catch(function (e) { if (!taskData) $('tList').textContent = ''; $('tMsg').textContent = 'タスクを読めませんでした：' + explain(e); });
+  }
+  $('tReload').onclick = updateTasks;
 
-  $('taskBtn').onclick = function () {
-    $('tMsg').textContent = ''; $('tasks').showModal();
-    if (taskData) drawTasks(); else { $('tTabs').textContent = ''; $('tList').textContent = ''; el('note', '読み込み中…', $('tList')); }
-    loadTasks().then(drawTasks).catch(function (e) { if (!taskData) $('tList').textContent = ''; $('tMsg').textContent = 'タスクを読めませんでした：' + explain(e); });
-  };
-  $('tClose').onclick = function () { $('tasks').close(); };
+  /* ---------- ページをめくる ----------
+   * 狭い画面：手帳とタスクのどちらか1枚。左右になでるか、下のボタンで切り替える
+   * 広い画面：左右に並べて、両方見せる */
+  var wide = window.matchMedia('(min-width: 1000px)'), page = 'plan', scrolls = { plan: 0, tasks: 0 };
+  function layout() {
+    var on = document.body.classList.contains('has-tasks'), both = on && wide.matches;
+    document.body.classList.toggle('both', both);
+    document.body.classList.toggle('on-tasks', on && !both && page === 'tasks');
+    $('tasks').hidden = !on || (!both && page !== 'tasks');
+    $('toPlan').toggleAttribute('aria-current', false); $('toTasks').toggleAttribute('aria-current', false);
+    $(page === 'tasks' ? 'toTasks' : 'toPlan').setAttribute('aria-current', 'page');
+    if (both && !taskData) updateTasks();
+  }
+  function showPage(to) {
+    if (to === page) return;
+    scrolls[page] = window.scrollY; page = to; layout();
+    if (!document.body.classList.contains('both')) window.scrollTo(0, scrolls[to]);
+    if (to === 'tasks') updateTasks();
+  }
+  // スマホの「戻る」で、タスクから手帳に戻れるようにする
+  function turn(to) {
+    if (to === page || !document.body.classList.contains('has-tasks')) return;
+    var back = to === 'plan' && history.state && history.state.page === 'tasks';
+    showPage(to);
+    try { if (to === 'tasks') history.pushState({ page: 'tasks' }, ''); else if (back) history.back(); } catch (e) { /* 使えない環境では、切り替えだけ */ }
+  }
+  try { history.scrollRestoration = 'manual'; } catch (e) { /* 使えない環境ではそのまま */ }   // 見ていた位置は scrolls で覚える
+  window.addEventListener('popstate', function (e) { if (document.body.classList.contains('has-tasks')) showPage(e.state && e.state.page === 'tasks' ? 'tasks' : 'plan'); });
+  wide.addEventListener('change', layout);
+  $('toPlan').onclick = function () { turn('plan'); };
+  $('toTasks').onclick = function () { turn('tasks'); };
+
+  // 左右になでる。縦に動かしたとき、画面の端から始めたとき（スマホの「戻る」）、予定を動かしているときは、めくらない
+  var swipe = null;
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0];
+    swipe = e.touches.length === 1 && t.clientX > 28 && t.clientX < window.innerWidth - 28 && !e.target.closest('dialog, input, select, textarea, .undo') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var s = swipe, t = e.changedTouches[0]; swipe = null;
+    if (!s || document.body.classList.contains('both') || document.querySelector('dialog[open], .dragging') || !$('settings').hidden) return;
+    var dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (Date.now() - s.at > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    turn(dx < 0 ? 'tasks' : 'plan');
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () { swipe = null; }, { passive: true });
 
   // タスクの分類 → 手帳の種類。⚙ で選んだもの、なければ同じ名前の種類
   function taskCategory(task) {
@@ -683,9 +734,10 @@
     b.onclick = function () {
       var c = taskCategory(t);
       placing = { taskId: t.id, stepId: s ? s.id : '', title: (s ? s.text + '（' + t.title + '）' : t.title).slice(0, 200), len: Core.taskLength(t, s), category: c ? c.id : '' };
-      $('tasks').close(); toast('');
+      toast('');
       $('placingText').textContent = '「' + placing.title + '」（' + Core.duration(placing.len) + '）を置く空きを押してください';
       $('placing').hidden = false; document.body.classList.add('is-placing');
+      turn('plan');                          // 手帳にめくって、空きを選んでもらう
     };
     return b;
   }
@@ -705,7 +757,7 @@
 
   // ⚙：タスクの分類の色
   function fillTaskCats() {
-    var on = !$('taskBtn').hidden; $('taskCats').hidden = !on; $('taskCatList').textContent = '';
+    var on = document.body.classList.contains('has-tasks'); $('taskCats').hidden = !on; $('taskCatList').textContent = '';
     if (!on) return;
     if (!taskData) { el('note', '読み込み中…', $('taskCatList')); loadTasks().then(function () { if (!$('settings').hidden) fillTaskCats(); }, function (e) { $('taskCatList').textContent = 'タスクを読めませんでした：' + explain(e); }); return; }
     taskData.categories.forEach(function (c) {
@@ -808,7 +860,7 @@
   $('prev').onclick = function () { go(Core.addDays(date, week ? -7 : -1)); };
   $('next').onclick = function () { go(Core.addDays(date, week ? 7 : 1)); };
   $('today').onclick = function () { scrolled = false; go(Core.now().date); };
-  $('reload').onclick = refresh;
+  $('reload').onclick = function () { refresh(); if (document.body.classList.contains('both')) updateTasks(); };
   $('date').onchange = function () { if (this.value) go(this.value); else this.value = date; };
   $('date').onclick = function () { try { this.showPicker(); } catch (e) { /* 使えないブラウザはそのまま */ } };
 
@@ -880,7 +932,7 @@
 
   // 開き直したとき、1分以上たっていたら読み直す
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && ready() && !saving && Date.now() - loadedAt > 60000) refresh();
+    if (!document.hidden && ready() && !saving && Date.now() - loadedAt > 60000) { refresh(); if (!$('tasks').hidden) updateTasks(); }
   });
   setInterval(drawNow, 60000);
 

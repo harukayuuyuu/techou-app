@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="759a90be0ba0">
+<meta name="app-version" content="a78f190beee1">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -77,9 +77,21 @@
   <div id="timeline" class="timeline"></div>
 </main>
 
+<section id="tasks" class="t-page" aria-labelledby="tHead" hidden>
+  <div class="t-top">
+    <div class="t-head"><h2 id="tHead">タスク</h2><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
+    <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
+  </div>
+  <p id="tMsg" class="error" role="alert"></p>
+  <div id="tList"></div>
+  <p class="note">「置く」を押すと、手帳の空き時間に入れられます。追加・完了・変更は、今は「わたしのタスク」で行います。</p>
+</section>
+
 <button id="add" class="add" aria-label="予定を追加">＋</button>
 
-<button id="taskBtn" class="task-btn" hidden>☑ タスク</button>
+<nav id="pages" class="pages" aria-label="ページの切り替え" hidden>
+  <button id="toPlan" aria-current="page">手帳</button><button id="toTasks">タスク</button>
+</nav>
 
 <div id="undo" class="undo" role="status" hidden>
   <span id="undoText"></span><button id="undoBtn" class="text">元に戻す</button><button id="undoClose" aria-label="閉じる">×</button>
@@ -153,14 +165,6 @@
       <button id="eCancel" class="text" type="button">やめる</button>
     </div>
   </form>
-</dialog>
-
-<dialog id="tasks" aria-labelledby="tHead">
-  <div class="t-head"><h2 id="tHead">タスク</h2><button id="tClose" aria-label="閉じる">×</button></div>
-  <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
-  <p id="tMsg" class="error" role="alert"></p>
-  <div id="tList"></div>
-  <p class="note">追加・完了・変更は、今は「わたしのタスク」で行います。</p>
 </dialog>
 
 <dialog id="finder" aria-labelledby="fHead">

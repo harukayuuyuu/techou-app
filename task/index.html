@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="f378f554389b">
+<meta name="app-version" content="a0dd58929dcd">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
@@ -80,7 +80,7 @@
 
 <section id="tasks" class="t-page" aria-labelledby="tHead" hidden>
   <div class="t-top">
-    <div class="t-head"><h2 id="tHead">タスク</h2><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
+    <div class="t-head"><h2 id="tHead">タスク</h2><span id="tSaving" class="t-saving" role="status"></span><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
     <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
     <form id="tAdd" class="t-add" hidden>
       <input id="tNew" type="text" maxlength="200" autocomplete="off" aria-label="新しいタスク">

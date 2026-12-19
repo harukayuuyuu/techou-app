@@ -251,7 +251,7 @@ body.both { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1
 .t-check[aria-pressed=true]::before { background: var(--green); content: "✓"; color: #fff; display: flex; align-items: center; justify-content: center; }
 .t-check:hover::before { background: #d8e9df; }
 .t-check[aria-pressed=true]:hover::before { background: #3a7358; }
-#tasks[data-busy="1"] #tList { opacity: .55; }
+.t-saving { flex: 1; padding: 0 8px; text-align: right; font-size: 13px; color: var(--soft); }
 .t-text[role=button] { cursor: pointer; border-radius: 6px; padding: 4px 2px; }
 .t-title.can-edit { text-decoration: underline; text-decoration-color: #c9c5b8; text-underline-offset: 4px; }
 .t-step.is-done .t-text { color: var(--soft); text-decoration: line-through; }

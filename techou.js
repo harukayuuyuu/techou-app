@@ -54,7 +54,7 @@
       var fresh = !prefs;
       loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = false;
       render(r); shown = key;
-      if (taskData && !$('tasks').hidden) { if (fresh && !$('tasks').dataset.busy) drawTasks(); }   // 分類の色を合わせる
+      if (fresh && taskData && !$('tasks').hidden) drawTasks();   // 分類の色を合わせる
       $('day').classList.remove('loading');
     }).catch(function (e) {
       if (mine !== request) return;
@@ -626,19 +626,54 @@
     if (!on) showPage('plan');
     layout();
   }
-  // 読んでいる間にタスクを変えたら、古い返事は捨てる
-  var taskTurn = 0;
-  function loadTasks() { var mine = ++taskTurn; return ask('getTasks', {}).then(function (r) { if (mine === taskTurn) taskData = r; return taskData || r; }); }
-  // タスクを変える。box：通信の間、押せなくする場所
-  function change(action, data, box) {
-    taskTurn++; working(box, true);
-    return ask(action, data).then(function (r) { taskTurn++; taskData = r; working(box, false); drawTasks(); return r; }, function (e) { working(box, false); throw e; });
+  /* 待たせないために、画面（taskData）を先に変え、保存は押した順に1つずつ裏で送る。
+   * server：GAS から届いた最後の中身。全部送り終えたら、画面をこれに合わせる（失敗した分は、ここで元に戻る） */
+  var server = null, pending = 0, chain = Promise.resolve(), own = {}, reloadAfter = false, taskTurn = 0;
+  function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+  function adopt() { taskData = JSON.parse(JSON.stringify(server)); }
+  // 読んでいる間にタスクを変えたら、古い返事は捨てて、送り終えてから読み直す
+  function loadTasks() {
+    var mine = ++taskTurn;
+    return ask('getTasks', {}).then(function (r) {
+      if (mine === taskTurn && !pending) { server = r; adopt(); } else if (pending) reloadAfter = true;
+      return taskData || r;
+    });
   }
-  function tryChange(action, data, done) {
-    if ($('tasks').dataset.busy) return;
-    $('tMsg').textContent = ''; toast('');
-    change(action, data, $('tasks')).then(done, function (e) { drawTasks(); $('tMsg').textContent = '保存できたか確かめられませんでした：' + explain(e); });
+  // at：このタスクの、変える前の更新日時。自分が続けて変えたときは、ほかの画面での変更とまちがえないよう、届いた新しい日時に直して送る
+  function push(action, body, at) {
+    pending++; taskTurn++; showPending();
+    var sent = chain.then(function () {
+      if (body.at !== undefined && own[body.id] && own[body.id].from === body.at) body.at = own[body.id].to;
+      return ask(action, body);
+    }).then(function (r) {
+      var now = byId(r.tasks, body.id);
+      if (now) own[body.id] = { from: at || 0, to: now.at };
+      if (!r.placed) r.placed = server.placed;
+      server = r; settle(false); return r;
+    }, function (e) { settle(true); throw e; });
+    chain = sent.catch(function () { /* 失敗しても、次の分は送る */ });
+    return sent;
   }
+  function settle(failed) {
+    pending--; taskTurn++; if (failed) reloadAfter = true;
+    if (!pending) {
+      adopt(); drawTasks();
+      if (reloadAfter) { reloadAfter = false; loadTasks().then(drawTasks).catch(function () { /* 電波がないときは、最後に届いた中身のまま */ }); }
+    }
+    showPending();
+  }
+  function showPending() { $('tSaving').textContent = pending ? '保存中…' : ''; }
+  window.addEventListener('beforeunload', function (e) { if (pending) { e.preventDefault(); e.returnValue = ''; } });
+  // 画面を変えてから送る。name：失敗したときに知らせる名前
+  function quick(action, body, at, name, fn) {
+    $('tMsg').textContent = ''; fn(taskData); drawTasks();
+    return push(action, body, at).catch(function (e) {
+      var text = '「' + name + '」を保存できませんでした。画面は元に戻しました：' + explain(e);
+      $('tMsg').textContent = text; toast($('tasks').hidden ? text : '');
+      throw e;
+    });
+  }
+  function quiet() { /* quick の中で知らせてある */ }
   function updateTasks() {
     $('tMsg').textContent = '';
     if (!taskData) { $('tList').textContent = ''; el('note', '読み込み中…', $('tList')); }
@@ -754,15 +789,32 @@
     var b = document.createElement('button'); b.className = 't-check'; b.textContent = done ? '✓' : ''; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(done));
     b.onclick = fn; return b;
   }
+  // 一覧から外す。戻すときのために、もとの場所を覚えておく
+  function takeOut(t) {
+    var i = taskData.tasks.indexOf(byId(taskData.tasks, t.id)), kept = JSON.parse(JSON.stringify(t));
+    taskData.tasks.splice(i, 1); if (t.repeat) taskData.waiting++;
+    return function (d) {
+      if (byId(d.tasks, t.id)) return;
+      d.tasks.splice(Math.min(i, d.tasks.length), 0, JSON.parse(JSON.stringify(kept))); if (t.repeat) d.waiting = Math.max(0, d.waiting - 1);
+    };
+  }
   function finish(t) {
-    tryChange('completeTask', { id: t.id }, function () {
-      toast('完了しました：' + t.title + (t.repeat ? '（次の回は、その日になると出ます）' : ''), function () { return change('uncompleteTask', { id: t.id }, $('tasks')); });
+    var back;
+    quick('completeTask', { id: t.id }, t.at, t.title, function () { back = takeOut(t); }).catch(quiet);
+    toast('完了しました：' + t.title + (t.repeat ? '（次の回は、その日になると出ます）' : ''), function () {
+      quick('uncompleteTask', { id: t.id }, t.at, t.title, back).catch(quiet); return Promise.resolve();
     });
   }
   function checkStep(t, s) {
-    tryChange('setStep', { id: t.id, stepId: s.id, done: !s.done }, function (r) {
-      if (r.completed) toast('STEP が全部終わったので、完了にしました：' + t.title, function () { return change('uncompleteTask', { id: t.id, stepId: s.id }, $('tasks')); });
-    });
+    var done = !s.done, back, all = false;
+    quick('setStep', { id: t.id, stepId: s.id, done: done }, t.at, s.text, function (d) {
+      var x = byId(d.tasks, t.id); all = done && x.steps.every(function (y) { return y.id === s.id || y.done; });
+      if (all) back = takeOut(x);            // 戻すと、最後の STEP のチェックも外れた形になる
+      else byId(x.steps, s.id).done = done;
+    }).catch(quiet);
+    toast(all ? 'STEP が全部終わったので、完了にしました：' + t.title : '', all ? function () {
+      quick('uncompleteTask', { id: t.id, stepId: s.id }, t.at, t.title, back).catch(quiet); return Promise.resolve();
+    } : null);
   }
 
   // 追加：名前だけで入れる。通信が切れて同じ名前でやり直したときは、同じ id で送る（2つできないように）
@@ -770,8 +822,12 @@
   $('tAdd').onsubmit = function (e) {
     e.preventDefault();
     var title = $('tNew').value.trim(); if (!title) { $('tNew').focus(); return; }
-    if (!adding || adding.title !== title || adding.stage !== stage) adding = { id: newId(), title: title, stage: stage };
-    tryChange('addTask', { id: adding.id, title: title, stage: stage }, function () { adding = null; $('tNew').value = ''; $('tNew').focus(); });
+    var mine = adding && adding.title === title && adding.stage === stage ? adding : { id: newId(), title: title, stage: stage };
+    adding = null; $('tNew').value = ''; $('tNew').focus(); toast('');
+    quick('addTask', { id: mine.id, title: title, stage: stage }, 0, title, function (d) {
+      var t = { id: mine.id, title: title, at: 0, categoryId: '', stage: mine.stage, due: '', repeat: '', estimate: 0, steps: [] };
+      if (stage === 'inbox') d.tasks.unshift(t); else d.tasks.push(t);
+    }).catch(function () { if (!$('tNew').value) { adding = mine; $('tNew').value = title; } });   // 入れ直さなくてよいように、欄に戻す
   };
 
   // 直す
@@ -790,7 +846,6 @@
   }
   $('kAdd').onclick = function () { stepRow({ text: '' }).focus(); };
   function openTask(t) {
-    if ($('tasks').dataset.busy) return;
     task = t;
     $('kCat').textContent = ''; option($('kCat'), '', '未分類'); taskData.categories.forEach(function (c) { option($('kCat'), c.id, c.name); });
     $('kTitle').value = t.title; $('kStage').value = t.stage; $('kCat').value = t.categoryId; $('kDue').value = t.due; $('kRepeat').value = t.repeat || 'none'; $('kEst').value = t.estimate || '';
@@ -810,11 +865,11 @@
     Object.keys(now).forEach(function (k) { if (now[k] !== was[k]) body[k] = now[k]; });   // 変えた項目だけを送る
     if (JSON.stringify(steps) !== JSON.stringify(task.steps.map(function (s) { return { id: s.id, text: s.text }; }))) body.steps = steps;
     if (Object.keys(body).length === 2) { $('tEditor').close(); return; }
-    $('kSave').textContent = '保存中…'; $('kError').textContent = '';
-    change('updateTask', body, $('tEditor')).then(function () {
+    $('kSave').textContent = '保存中…'; $('kError').textContent = ''; working($('tEditor'), true);
+    push('updateTask', body, task.at).then(function () {   // 直すときだけは、ほかの画面との食い違いを知らせるため、返事を待つ
       $('tEditor').close(); toast(body.stage ? '「' + $('kStage').selectedOptions[0].text + '」に移しました：' + now.title : '保存しました：' + now.title);
     }, function (err) { $('kError').textContent = '保存できたか確かめられませんでした：' + explain(err); })
-      .then(function () { $('kSave').textContent = '保存'; });
+      .then(function () { working($('tEditor'), false); $('kSave').textContent = '保存'; });
   };
 
   function placeButton(t, s) {
@@ -1032,7 +1087,7 @@
   var env = window.TECHOU_UPDATE || { fetch: function (u, o) { return fetch(u, o); }, reload: function () { location.reload(); }, on: !window.TECHOU_TRANSPORT };
   var checkedAt = 0, waiting = '';
   function inUse() {
-    return saving || !!placing || !!$('tasks').dataset.busy || !!$('tNew').value || !$('settings').hidden || !$('undo').hidden || !!document.querySelector('dialog[open], .dragging');
+    return saving || !!placing || !!pending || !!$('tNew').value || !$('settings').hidden || !$('undo').hidden || !!document.querySelector('dialog[open], .dragging');
   }
   function checkVersion() {
     if (!env.on || document.hidden || Date.now() - checkedAt < 60000) return Promise.resolve();

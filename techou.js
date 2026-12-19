@@ -54,6 +54,11 @@
       var fresh = !prefs;
       loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = false;
       render(r); shown = key;
+      if (!known) {                          // タスクのアイコンから開いて、はじめて返事が届いたとき
+        known = true;
+        if (r.tasks) $('tMsg').textContent = held;
+        else if (document.body.dataset.start === 'tasks') toast('タスクは、この手帳にまだつないでいません。つなぐまでは、手帳を出します。');
+      }
       if (fresh && taskData && !$('tasks').hidden) drawTasks();   // 分類の色を合わせる
       $('day').classList.remove('loading');
     }).catch(function (e) {
@@ -62,6 +67,7 @@
       $('day').classList.remove('loading');
       $('summary').textContent = '';
       $('message').textContent = '予定を読めませんでした：' + explain(e);
+      if (!known) { known = true; if (!$('tasks').hidden) $('tMsg').textContent = held || $('message').textContent; }
     });
   }
 
@@ -674,10 +680,17 @@
     });
   }
   function quiet() { /* quick の中で知らせてある */ }
+  // known：タスクがつながっているか、返事が届いてわかったか。わかるまでは、タスクを読めなかった知らせを出さずに待つ（held）
+  var known = false, held = '';
   function updateTasks() {
     $('tMsg').textContent = '';
     if (!taskData) { $('tList').textContent = ''; el('note', '読み込み中…', $('tList')); }
-    return loadTasks().then(drawTasks).catch(function (e) { if (!taskData) $('tList').textContent = ''; $('tMsg').textContent = 'タスクを読めませんでした：' + explain(e); });
+    return loadTasks().then(drawTasks).catch(function (e) {
+      var text = 'タスクを読めませんでした：' + explain(e);
+      if (!known) { held = text; return; }
+      if (!taskData) $('tList').textContent = '';
+      $('tMsg').textContent = text;
+    });
   }
   $('tReload').onclick = updateTasks;
 

@@ -57,7 +57,7 @@
       if (!known) {                          // タスクのアイコンから開いて、はじめて返事が届いたとき
         known = true;
         if (r.tasks) $('tMsg').textContent = held;
-        else if (document.body.dataset.start === 'tasks') toast('タスクは、この手帳にまだつないでいません。つなぐまでは、手帳を出します。');
+        else if (document.body.dataset.start === 'tasks') toast('タスクは、まだつないでいません');
       }
       if (fresh && taskData && !$('tasks').hidden) drawTasks();   // 分類の色を合わせる
       $('day').classList.remove('loading');

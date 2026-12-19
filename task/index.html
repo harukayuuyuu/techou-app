@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fffefa">
+<meta name="app-version" content="f378f554389b">
+<title>タスク</title>
+<link rel="manifest" href="task/manifest.webmanifest">
+<link rel="icon" href="task/icon-192.png">
+<link rel="stylesheet" href="techou.css">
+</head>
+<body data-start="tasks">
+<header>
+  <p id="testMark" class="test-mark" hidden>テスト用のカレンダーにつながっています</p>
+  <div class="bar">
+    <button id="prev" aria-label="前の日">‹</button>
+    <label class="day"><span id="label"></span><input id="date" type="date" aria-label="日付を選ぶ"></label>
+    <button id="next" aria-label="次の日">›</button>
+    <button id="find" aria-label="予定を探す">🔍</button>
+    <button id="reload" aria-label="読み直す">↻</button>
+    <button id="gear" aria-label="設定" aria-expanded="false">⚙</button>
+  </div>
+  <div class="bar second">
+    <div class="switch" role="group" aria-label="表示の切り替え">
+      <button id="toDay" aria-pressed="true">日</button><button id="toWeek" aria-pressed="false">週</button>
+    </div>
+    <p id="summary" class="summary" role="status"></p>
+    <button id="free" class="text" hidden>空きを送る</button>
+    <button id="today" class="text">今日</button>
+  </div>
+  <div id="placing" class="placing" role="status" hidden>
+    <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
+  </div>
+</header>
+
+<section id="settings" class="settings" hidden>
+  <div id="prefs" hidden>
+    <h2>種類と色</h2>
+    <div id="cats"></div>
+    <button id="catAdd" class="text">＋ 種類を増やす</button>
+    <p>「自動で付ける言葉」に「外来、会議」のように書くと、名前にその言葉が入っている予定が、自動でその色になります。「、」で区切ります。カレンダーの予定は書きかえません。予定ごとに選んだ種類があれば、そちらを使います。</p>
+    <p>種類を消しても、予定は消えません。その予定は「種類なし」の灰色になります。</p>
+    <h2>空き時間</h2>
+    <div class="line">
+      <label>数え始め<select id="pFrom"></select></label>
+      <label>数え終わり<select id="pTo"></select></label>
+      <label>移動・準備時間<select id="pBuffer"></select></label>
+    </div>
+    <div id="taskCats" hidden>
+      <h2>タスクの分類の色</h2>
+      <p>「わたしのタスク」の分類を、手帳のどの種類の色で置くかを選びます。</p>
+      <div id="taskCatList"></div>
+    </div>
+    <h2>事業家アプリ</h2>
+    <label>「次は、誰に届ける？」の URL（/exec で終わる）。事業の予定から開けるようになります
+      <input id="pBiz" type="url" autocomplete="off" spellcheck="false"></label>
+    <p id="prefMsg" class="error" role="alert"></p>
+    <button id="prefSave" class="main">設定を保存</button>
+    <hr>
+  </div>
+  <h2>つなぎ先</h2>
+  <p>URL と合言葉は、この端末のブラウザの中にだけ保存します。</p>
+  <label>GAS ウェブアプリの URL（/exec で終わる）
+    <input id="url" type="url" autocomplete="off" spellcheck="false"></label>
+  <label>合言葉
+    <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+  <p id="saveMsg" class="error" role="alert"></p>
+  <button id="save" class="main">つなぎ先を保存</button>
+  <p><a href="check.html">接続の確認ページを開く</a></p>
+</section>
+
+<main id="day">
+  <div id="message" class="error" role="alert"></div>
+  <div id="heads" class="heads"></div>
+  <div id="timeline" class="timeline"></div>
+</main>
+
+<section id="tasks" class="t-page" aria-labelledby="tHead" hidden>
+  <div class="t-top">
+    <div class="t-head"><h2 id="tHead">タスク</h2><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
+    <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
+    <form id="tAdd" class="t-add" hidden>
+      <input id="tNew" type="text" maxlength="200" autocomplete="off" aria-label="新しいタスク">
+      <button class="main" type="submit">追加</button>
+    </form>
+  </div>
+  <p id="tMsg" class="error" role="alert"></p>
+  <div id="tList"></div>
+  <p id="tNote" class="note"></p>
+</section>
+
+<button id="add" class="add" aria-label="予定を追加">＋</button>
+
+<nav id="pages" class="pages" aria-label="ページの切り替え" hidden>
+  <button id="toPlan" aria-current="page">手帳</button><button id="toTasks">タスク</button>
+</nav>
+
+<div id="undo" class="undo" role="status" hidden>
+  <span id="undoText"></span><button id="undoBtn" class="text">元に戻す</button><button id="undoClose" aria-label="閉じる">×</button>
+</div>
+
+<dialog id="detail" aria-labelledby="dTitle">
+  <h2 id="dTitle"></h2>
+  <div id="dLinks" class="links"></div>
+  <p id="dText"></p>
+  <p id="dComment"></p>
+  <p id="dError" class="error" role="alert"></p>
+  <div id="dNormal" class="row">
+    <button id="dEdit" class="main">直す</button>
+    <button id="dDelete" class="text danger">消す</button>
+    <button id="dCopy" class="text">複製</button>
+    <button id="dClose" class="text">閉じる</button>
+  </div>
+  <div id="dConfirm" hidden>
+    <p><b id="dAsk"></b>
+消したあと、1回だけ元に戻せます。</p>
+    <div class="row">
+      <button id="dYes" class="main red">消す</button>
+      <button id="dNo" class="text">やめる</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="editor" aria-labelledby="eHead">
+  <form id="eForm">
+    <h2 id="eHead" class="keep"></h2>
+    <p id="eLead" class="note keep"></p>
+    <label>名前<input id="eTitle" type="text" maxlength="200" autocomplete="off"></label>
+    <fieldset id="eKind">
+      <legend>動かせるか</legend>
+      <label><input type="radio" name="kind" value="block"> 動かせる予定</label>
+      <label><input type="radio" name="kind" value="fixed"> 🔒 動かせない予定</label>
+    </fieldset>
+    <label id="eAllBox" class="check"><input id="eAll" type="checkbox"> 終日（時刻を決めない）</label>
+    <div class="pair even">
+      <label>日付<input id="eDate" type="date" required></label>
+      <label id="eEndBox">終わりの日<input id="eEnd" type="date"></label>
+    </div>
+    <label id="eAwayBox" class="check"><input id="eAway" type="checkbox"> この日は「空きを送る」に入れない（旅行・休みなど）。自分の予定は入れられます</label>
+    <div id="eTimes" class="pair">
+      <label>開始<select id="eStart"></select></label>
+      <label>長さ<select id="eLen"></select></label>
+    </div>
+    <div id="eRuleBox" class="pair">
+      <label>繰り返し<select id="eRule"></select></label>
+      <label id="eUntilBox">いつまで（空＝ずっと）<input id="eUntil" type="date"></label>
+    </div>
+    <div id="eWeekBox">
+      <label>何週間ごと<select id="eEvery"></select></label>
+      <div id="eDays" class="days" role="group" aria-label="繰り返す曜日"></div>
+    </div>
+    <p id="eRuleNote" class="note"></p>
+    <div class="pair keep">
+      <label>種類<select id="eCat"></select></label>
+      <label>マトリックス<select id="eMatrix"></select></label>
+    </div>
+    <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="2" maxlength="4000"></textarea></label>
+    <label>場所・リンク（通知から開けます）<input id="ePlace" type="text" maxlength="1000" autocomplete="off" placeholder="住所・店の名前・Zoom のリンク"></label>
+    <p class="note">コメントにリンクを貼ると、ここにも自動で入ります。</p>
+    <p id="eCommentNote" class="note" hidden>文字の飾りやリンクが入っているので、コメントは Google カレンダーで直してください。</p>
+    <label id="eBufferBox" class="check keep"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
+    <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> <span id="eRemindText"></span></label>
+    <p id="eNote" class="note"></p>
+    <p id="eError" class="error keep" role="alert"></p>
+    <div class="row keep">
+      <button id="eSave" class="main" type="submit">保存</button>
+      <button id="eCancel" class="text" type="button">やめる</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="tEditor" aria-labelledby="kHead">
+  <form id="kForm">
+    <h2 id="kHead">タスクを直す</h2>
+    <label>名前<input id="kTitle" type="text" maxlength="200" autocomplete="off"></label>
+    <div class="pair even">
+      <label>いつやる<select id="kStage"></select></label>
+      <label>分類<select id="kCat"></select></label>
+    </div>
+    <div class="pair even">
+      <label>締切（空＝なし）<input id="kDue" type="date"></label>
+      <label>繰り返し<select id="kRepeat"></select></label>
+    </div>
+    <label>かかる時間の目安<select id="kEst"></select></label>
+    <fieldset class="k-steps">
+      <legend>STEP（最初の1つは、5分でできる大きさに）</legend>
+      <div id="kSteps"></div>
+      <button id="kAdd" class="text" type="button">＋ STEP を足す</button>
+    </fieldset>
+    <p id="kError" class="error" role="alert"></p>
+    <div class="row">
+      <button id="kSave" class="main" type="submit">保存</button>
+      <button id="kCancel" class="text" type="button">やめる</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="finder" aria-labelledby="fHead">
+  <h2 id="fHead">予定を探す</h2>
+  <form id="fForm" class="line-form">
+    <input id="fWord" type="search" maxlength="100" autocomplete="off" aria-label="探す言葉">
+    <button class="main" type="submit">探す</button>
+  </form>
+  <p class="note">前後1年の予定の、名前とコメントから探します。</p>
+  <p id="fMsg" class="error" role="alert"></p>
+  <div id="fList"></div>
+  <button id="fClose" class="text" type="button">閉じる</button>
+</dialog>
+
+<dialog id="sender" aria-labelledby="sHead">
+  <h2 id="sHead">空いている時間を文章にする</h2>
+  <div class="pair even">
+    <label>いつから<input id="sFrom" type="date"></label>
+    <label>何日分<select id="sDays"></select></label>
+  </div>
+  <div class="pair even">
+    <label>何分以上の空き<select id="sMin"></select></label>
+    <label class="check"><input id="sSkip" type="checkbox"> 土日をのぞく</label>
+  </div>
+  <label>送る文章（直せます）<textarea id="sText" rows="8"></textarea></label>
+  <p class="note">予定の名前は入りません。動かせる予定が入っている時間と、旅行・休みなどの日は書きません。</p>
+  <p id="sMsg" class="error" role="alert"></p>
+  <div class="row">
+    <button id="sCopy" class="main" type="button">コピー</button>
+    <button id="sShare" class="text" type="button">送る</button>
+    <button id="sClose" class="text" type="button">閉じる</button>
+  </div>
+</dialog>
+
+<script src="core.js"></script>
+<script src="techou.js"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="a78f190beee1">
+<meta name="app-version" content="f378f554389b">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -81,10 +81,14 @@
   <div class="t-top">
     <div class="t-head"><h2 id="tHead">タスク</h2><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
     <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
+    <form id="tAdd" class="t-add" hidden>
+      <input id="tNew" type="text" maxlength="200" autocomplete="off" aria-label="新しいタスク">
+      <button class="main" type="submit">追加</button>
+    </form>
   </div>
   <p id="tMsg" class="error" role="alert"></p>
   <div id="tList"></div>
-  <p class="note">「置く」を押すと、手帳の空き時間に入れられます。追加・完了・変更は、今は「わたしのタスク」で行います。</p>
+  <p id="tNote" class="note"></p>
 </section>
 
 <button id="add" class="add" aria-label="予定を追加">＋</button>
@@ -163,6 +167,32 @@
     <div class="row keep">
       <button id="eSave" class="main" type="submit">保存</button>
       <button id="eCancel" class="text" type="button">やめる</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="tEditor" aria-labelledby="kHead">
+  <form id="kForm">
+    <h2 id="kHead">タスクを直す</h2>
+    <label>名前<input id="kTitle" type="text" maxlength="200" autocomplete="off"></label>
+    <div class="pair even">
+      <label>いつやる<select id="kStage"></select></label>
+      <label>分類<select id="kCat"></select></label>
+    </div>
+    <div class="pair even">
+      <label>締切（空＝なし）<input id="kDue" type="date"></label>
+      <label>繰り返し<select id="kRepeat"></select></label>
+    </div>
+    <label>かかる時間の目安<select id="kEst"></select></label>
+    <fieldset class="k-steps">
+      <legend>STEP（最初の1つは、5分でできる大きさに）</legend>
+      <div id="kSteps"></div>
+      <button id="kAdd" class="text" type="button">＋ STEP を足す</button>
+    </fieldset>
+    <p id="kError" class="error" role="alert"></p>
+    <div class="row">
+      <button id="kSave" class="main" type="submit">保存</button>
+      <button id="kCancel" class="text" type="button">やめる</button>
     </div>
   </form>
 </dialog>

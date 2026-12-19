@@ -71,13 +71,13 @@ button.red, button.red:hover { background: #b42318; }
 button:disabled { opacity: .5; cursor: default; }
 dialog { max-height: 92dvh; overflow: auto; }
 dialog p { overflow-wrap: anywhere; }
-#editor label { display: block; font-size: 14px; margin: 10px 0; }
-#editor input[type=text], #editor input[type=date], #editor select, #editor textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 9px; border: 1px solid #aaa; border-radius: 6px; background: #fff; color: inherit; }
-#editor fieldset { border: 0; padding: 0; margin: 10px 0; font-size: 14px; }
-#editor legend { padding: 0; }
-#editor fieldset label { display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; font-size: 15px; min-height: 40px; }
-#editor input[type=radio], #editor input[type=checkbox] { width: 20px; height: 20px; flex: none; }
-#editor label.check { display: flex; gap: 8px; align-items: center; }
+:is(#editor, #tEditor) label { display: block; font-size: 14px; margin: 10px 0; }
+:is(#editor, #tEditor) input[type=text], :is(#editor, #tEditor) input[type=date], :is(#editor, #tEditor) select, :is(#editor, #tEditor) textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 9px; border: 1px solid #aaa; border-radius: 6px; background: #fff; color: inherit; }
+:is(#editor, #tEditor) fieldset { border: 0; padding: 0; margin: 10px 0; font-size: 14px; }
+:is(#editor, #tEditor) legend { padding: 0; }
+:is(#editor, #tEditor) fieldset label { display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; font-size: 15px; min-height: 40px; }
+:is(#editor, #tEditor) input[type=radio], :is(#editor, #tEditor) input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+:is(#editor, #tEditor) label.check { display: flex; gap: 8px; align-items: center; }
 .pair { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
 .note { font-size: 13px; color: var(--soft); margin: 4px 0; }
 .note:empty { display: none; }
@@ -155,11 +155,11 @@ dialog p { overflow-wrap: anywhere; }
 }
 /* 繰り返す曜日 */
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-#editor .days label { margin: 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #aaa; border-radius: 8px; background: #fff; font-size: 16px; cursor: pointer; }
-#editor .days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-#editor .days label:has(:checked) { background: var(--green); border-color: var(--green); color: #fff; font-weight: bold; }
-#editor .days label:has(:disabled) { cursor: default; }
-#editor .days label:has(:focus-visible) { outline: 3px solid #7fb39a; outline-offset: 1px; }
+:is(#editor, #tEditor) .days label { margin: 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #aaa; border-radius: 8px; background: #fff; font-size: 16px; cursor: pointer; }
+:is(#editor, #tEditor) .days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+:is(#editor, #tEditor) .days label:has(:checked) { background: var(--green); border-color: var(--green); color: #fff; font-weight: bold; }
+:is(#editor, #tEditor) .days label:has(:disabled) { cursor: default; }
+:is(#editor, #tEditor) .days label:has(:focus-visible) { outline: 3px solid #7fb39a; outline-offset: 1px; }
 /* ②の⭐ */
 .star { font-size: 22px; line-height: 1; vertical-align: -4px; margin-right: 4px; font-weight: normal; }
 .mid .star { font-size: 18px; vertical-align: -3px; }
@@ -243,3 +243,18 @@ body.both { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1
 .both .add { bottom: 20px; right: calc(50% - 580px + 444px); }
 .both .undo { bottom: 24px; left: max(16px, calc(50% - 572px)); right: auto; width: 440px; }
 @media (min-width: 1000px) and (max-width: 1160px) { .both .add { right: 444px; } }
+/* タスクを変える */
+.t-add { display: flex; gap: 6px; margin-top: 8px; }
+.t-add input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid #aaa; border-radius: 8px; background: #fff; }
+.t-check { flex: none; width: 44px; height: 44px; min-width: 44px; position: relative; font-size: 17px; color: #fff; }
+.t-check::before { content: ""; position: absolute; inset: 8px; border: 2px solid var(--green); border-radius: 50%; background: #fff; z-index: 0; }
+.t-check[aria-pressed=true]::before { background: var(--green); content: "✓"; color: #fff; display: flex; align-items: center; justify-content: center; }
+.t-check:hover::before { background: #d8e9df; }
+.t-check[aria-pressed=true]:hover::before { background: #3a7358; }
+#tasks[data-busy="1"] #tList { opacity: .55; }
+.t-text[role=button] { cursor: pointer; border-radius: 6px; padding: 4px 2px; }
+.t-title.can-edit { text-decoration: underline; text-decoration-color: #c9c5b8; text-underline-offset: 4px; }
+.t-step.is-done .t-text { color: var(--soft); text-decoration: line-through; }
+.k-step { display: flex; gap: 4px; align-items: center; margin: 4px 0; }
+.k-step input { flex: 1; min-width: 0; margin: 0; }
+.k-step.is-done input { color: var(--soft); text-decoration: line-through; }

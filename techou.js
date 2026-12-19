@@ -51,8 +51,10 @@
     ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
       if (!(r.api >= 9)) throw new Error(OLD_GAS);
+      var fresh = !prefs;
       loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = false;
       render(r); shown = key;
+      if (taskData && !$('tasks').hidden) { if (fresh && !$('tasks').dataset.busy) drawTasks(); }   // 分類の色を合わせる
       $('day').classList.remove('loading');
     }).catch(function (e) {
       if (mine !== request) return;
@@ -284,7 +286,7 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor', 'finder', 'sender'].forEach(function (id) {
+  ['detail', 'editor', 'tEditor', 'finder', 'sender'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
@@ -359,7 +361,7 @@
     if (ev.location && !Core.mainLink(ev.location)) lines.push('場所：' + ev.location);
     if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
-    if (ev.taskId) lines.push('☑ タスクから置いた予定です。完了は「わたしのタスク」で付けます');
+    if (ev.taskId) lines.push('☑ タスクから置いた予定です。完了は「タスク」の画面で付けます');
     if (ev.biz) lines.push('', '「次は、誰に届ける？」から入った予定です。名前・日時・出欠は、あちらのアプリで直してください' + (prefs.bizUrl ? '' : '（⚙ に URL を入れると、ここから開けます）'));
     if (ev.locked) lines.push('', ev.locked + 'なので、ここでは見るだけです。直すときは Google カレンダーを使ってください');
     $('dTitle').textContent = ev.title;
@@ -614,7 +616,7 @@
     if (placing) placeAt(start, 1440, date); else edit(null, 'block', start, 30);
   };
 
-  /* ---------- タスク（「わたしのタスク」のデータを見る・空きに置く。タスクのデータは変えない） ---------- */
+  /* ---------- タスク（「わたしのタスク」と同じデータ。見る・空きに置く・追加・直す・完了） ---------- */
   var STAGE = [['today', '今日'], ['week', '今週'], ['someday', 'いつか'], ['inbox', '箱']];
   var taskData = null, stage = 'today', placing = null, opened = '';
 
@@ -624,7 +626,19 @@
     if (!on) showPage('plan');
     layout();
   }
-  function loadTasks() { return ask('getTasks', {}).then(function (r) { taskData = r; return r; }); }
+  // 読んでいる間にタスクを変えたら、古い返事は捨てる
+  var taskTurn = 0;
+  function loadTasks() { var mine = ++taskTurn; return ask('getTasks', {}).then(function (r) { if (mine === taskTurn) taskData = r; return taskData || r; }); }
+  // タスクを変える。box：通信の間、押せなくする場所
+  function change(action, data, box) {
+    taskTurn++; working(box, true);
+    return ask(action, data).then(function (r) { taskTurn++; taskData = r; working(box, false); drawTasks(); return r; }, function (e) { working(box, false); throw e; });
+  }
+  function tryChange(action, data, done) {
+    if ($('tasks').dataset.busy) return;
+    $('tMsg').textContent = ''; toast('');
+    change(action, data, $('tasks')).then(done, function (e) { drawTasks(); $('tMsg').textContent = '保存できたか確かめられませんでした：' + explain(e); });
+  }
   function updateTasks() {
     $('tMsg').textContent = '';
     if (!taskData) { $('tList').textContent = ''; el('note', '読み込み中…', $('tList')); }
@@ -681,6 +695,7 @@
 
   // タスクの分類 → 手帳の種類。⚙ で選んだもの、なければ同じ名前の種類
   function taskCategory(task) {
+    if (!prefs) return null;                 // タスクのアイコンから開いて、設定がまだ届いていないとき
     var id = (prefs.taskCats || {})[task.categoryId], own = taskData.categories.filter(function (c) { return c.id === task.categoryId; })[0];
     return prefs.categories.filter(function (c) { return id ? c.id === id : own && c.name === own.name; })[0] || null;
   }
@@ -701,6 +716,9 @@
       $('tTabs').appendChild(b);
     });
     var list = taskData.tasks.filter(function (t) { return t.stage === stage; });
+    var can = !!taskData.write;              // 古い GAS のときは、見る・置くだけ
+    $('tAdd').hidden = !can; $('tNew').placeholder = '「' + STAGE.filter(function (s) { return s[0] === stage; })[0][1] + '」に追加';
+    $('tNote').textContent = can ? '○ で完了、名前を押すと直せます。「置く」で手帳の空き時間に入れます。タスクを消すのは「わたしのタスク」で行います。' : '「置く」を押すと、手帳の空き時間に入れられます。追加・完了・変更は「わたしのタスク」で行います。';
     if (!list.length) el('note', 'ここにはタスクがありません。', $('tList'));
     list.forEach(function (t) {
       var due = Core.dueLabel(t.due, today), placed = placedText(t), c = taskCategory(t), own = taskData.categories.filter(function (x) { return x.id === t.categoryId; })[0];
@@ -708,26 +726,97 @@
       var box = el('task ' + (placed ? 'is-placed' : due ? 'is-due' : 'is-free'), '', $('tList'));
       box.style.setProperty('--bar', c ? 'oklch(.62 .13 ' + c.hue + ')' : own ? own.color : '#8b908c');
       var left = t.steps.filter(function (s) { return !s.done; });
-      var head = el('t-row', '', box), text = el('t-text', '', head);
-      el('t-title', t.title, text);
+      var head = el('t-row', '', box);
+      if (can) head.appendChild(checkButton(t.title + 'を完了にする', false, function () { finish(t); }));
+      var text = el('t-text', '', head), name = el('t-title', t.title, text);
+      if (can) { press(text, function () { openTask(t); }); text.setAttribute('aria-label', t.title + 'を直す'); name.classList.add('can-edit'); }
       var info = [own ? own.name : '', t.estimate ? (t.estimate >= 240 ? '半日以上' : Core.duration(t.estimate)) : '', t.repeat ? '🔁' : '', t.steps.length ? 'STEP ' + (t.steps.length - left.length) + '/' + t.steps.length : ''].filter(String);
       var sub = el('t-sub', info.join('・'), text);
       if (due) { var d = document.createElement('b'); d.textContent = (info.length ? '　' : '') + due.text; if (due.late) d.className = 'late'; sub.appendChild(d); }
       if (placed) el('t-placed', '📍 ' + placed, text);
       head.appendChild(placeButton(t, null));
       if (left.length) {
-        var more = document.createElement('button'); more.className = 'text t-more'; more.textContent = (opened === t.id ? '▲ ' : '▼ ') + 'STEP を1つだけ置く'; more.setAttribute('aria-expanded', String(opened === t.id));
+        var more = document.createElement('button'); more.className = 'text t-more'; more.textContent = (opened === t.id ? '▲ ' : '▼ ') + (can ? 'STEP を見る（残り' + left.length + '）' : 'STEP を1つだけ置く'); more.setAttribute('aria-expanded', String(opened === t.id));
         more.onclick = function () { opened = opened === t.id ? '' : t.id; drawTasks(); };
         box.appendChild(more);
-        if (opened === t.id) left.forEach(function (s) {
-          var row = el('t-row t-step', '', box), st = el('t-text', '', row), at = placedText(t, s);
+        if (opened === t.id) (can ? t.steps : left).forEach(function (s) {
+          var row = el('t-row t-step' + (s.done ? ' is-done' : ''), '', box);
+          if (can) row.appendChild(checkButton(s.text + (s.done ? 'のチェックを外す' : 'を終わりにする'), s.done, function () { checkStep(t, s); }));
+          var st = el('t-text', '', row), at = s.done ? '' : placedText(t, s);
           el('', s.text, st); if (at) el('t-placed', '📍 ' + at, st);
-          row.appendChild(placeButton(t, s));
+          if (!s.done) row.appendChild(placeButton(t, s));
         });
       }
     });
     if (taskData.waiting && stage === 'today') el('note', '🔁 次の出番を待っているタスクが ' + taskData.waiting + ' 件あります。', $('tList'));
   }
+  function checkButton(label, done, fn) {
+    var b = document.createElement('button'); b.className = 't-check'; b.textContent = done ? '✓' : ''; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(done));
+    b.onclick = fn; return b;
+  }
+  function finish(t) {
+    tryChange('completeTask', { id: t.id }, function () {
+      toast('完了しました：' + t.title + (t.repeat ? '（次の回は、その日になると出ます）' : ''), function () { return change('uncompleteTask', { id: t.id }, $('tasks')); });
+    });
+  }
+  function checkStep(t, s) {
+    tryChange('setStep', { id: t.id, stepId: s.id, done: !s.done }, function (r) {
+      if (r.completed) toast('STEP が全部終わったので、完了にしました：' + t.title, function () { return change('uncompleteTask', { id: t.id, stepId: s.id }, $('tasks')); });
+    });
+  }
+
+  // 追加：名前だけで入れる。通信が切れて同じ名前でやり直したときは、同じ id で送る（2つできないように）
+  var adding = null;
+  $('tAdd').onsubmit = function (e) {
+    e.preventDefault();
+    var title = $('tNew').value.trim(); if (!title) { $('tNew').focus(); return; }
+    if (!adding || adding.title !== title || adding.stage !== stage) adding = { id: newId(), title: title, stage: stage };
+    tryChange('addTask', { id: adding.id, title: title, stage: stage }, function () { adding = null; $('tNew').value = ''; $('tNew').focus(); });
+  };
+
+  // 直す
+  var task = null;
+  STAGE.forEach(function (s) { option($('kStage'), s[0], s[0] === 'inbox' ? 'とりあえず箱' : s[1]); });
+  [['none', 'しない'], ['daily', '毎日'], ['weekly', '毎週'], ['monthly', '毎月']].forEach(function (x) { option($('kRepeat'), x[0], x[1]); });
+  [['', 'なし'], [5, '5分'], [15, '15分'], [30, '30分'], [60, '1時間'], [120, '2時間'], [240, '半日以上']].forEach(function (x) { option($('kEst'), x[0], x[1]); });
+  function stepRow(s) {
+    var row = el('k-step', '', $('kSteps')), i = document.createElement('input'), x = document.createElement('button');
+    row.dataset.id = s.id || ''; if (s.done) row.classList.add('is-done');
+    i.type = 'text'; i.maxLength = 200; i.value = s.text; i.autocomplete = 'off'; i.setAttribute('aria-label', s.done ? '終わった STEP' : 'STEP');
+    i.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); stepRow({ text: '' }).focus(); } };   // 続けて入れられるように
+    x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'この STEP を外す'); x.onclick = function () { row.remove(); };
+    row.appendChild(i); row.appendChild(x);
+    return i;
+  }
+  $('kAdd').onclick = function () { stepRow({ text: '' }).focus(); };
+  function openTask(t) {
+    if ($('tasks').dataset.busy) return;
+    task = t;
+    $('kCat').textContent = ''; option($('kCat'), '', '未分類'); taskData.categories.forEach(function (c) { option($('kCat'), c.id, c.name); });
+    $('kTitle').value = t.title; $('kStage').value = t.stage; $('kCat').value = t.categoryId; $('kDue').value = t.due; $('kRepeat').value = t.repeat || 'none'; $('kEst').value = t.estimate || '';
+    if ($('kCat').selectedIndex < 0) $('kCat').value = '';
+    $('kSteps').textContent = ''; t.steps.forEach(stepRow); $('kError').textContent = '';
+    $('tEditor').showModal(); $('tEditor').scrollTop = 0;
+  }
+  $('kCancel').onclick = function () { $('tEditor').close(); };
+  $('kForm').onsubmit = function (e) {
+    e.preventDefault();
+    if ($('tEditor').dataset.busy) return;
+    var now = { title: $('kTitle').value.trim(), stage: $('kStage').value, categoryId: $('kCat').value, due: $('kDue').value, repeat: $('kRepeat').value, estimate: $('kEst').value };
+    var was = { title: task.title, stage: task.stage, categoryId: task.categoryId, due: task.due, repeat: task.repeat || 'none', estimate: String(task.estimate || '') };
+    var steps = Array.prototype.map.call($('kSteps').children, function (r) { return { id: r.dataset.id, text: r.querySelector('input').value.trim() }; }).filter(function (s) { return s.text; });
+    var body = { id: task.id, at: task.at };
+    if (!now.title) { $('kError').textContent = '名前を入れてください'; $('kTitle').focus(); return; }
+    Object.keys(now).forEach(function (k) { if (now[k] !== was[k]) body[k] = now[k]; });   // 変えた項目だけを送る
+    if (JSON.stringify(steps) !== JSON.stringify(task.steps.map(function (s) { return { id: s.id, text: s.text }; }))) body.steps = steps;
+    if (Object.keys(body).length === 2) { $('tEditor').close(); return; }
+    $('kSave').textContent = '保存中…'; $('kError').textContent = '';
+    change('updateTask', body, $('tEditor')).then(function () {
+      $('tEditor').close(); toast(body.stage ? '「' + $('kStage').selectedOptions[0].text + '」に移しました：' + now.title : '保存しました：' + now.title);
+    }, function (err) { $('kError').textContent = '保存できたか確かめられませんでした：' + explain(err); })
+      .then(function () { $('kSave').textContent = '保存'; });
+  };
+
   function placeButton(t, s) {
     var b = document.createElement('button'); b.className = 'main t-place'; b.textContent = '置く';
     b.setAttribute('aria-label', (s ? s.text : t.title) + 'を空き時間に置く');
@@ -939,11 +1028,11 @@
   /* ---------- 新しい画面を自動で読む ----------
    * version.txt（いつも公開中の版）と、この画面の版を比べる。違えば、全部のファイルを読み直してから開き直す。
    * 書いている途中・保存の途中では開き直さない。同じ版で何度も開き直さないよう、10分は間をあける */
-  var FILES = ['./', 'index.html', 'core.js', 'techou.js', 'techou.css'];
+  var FILES = ['./', 'index.html', 'task/', 'task/index.html', 'core.js', 'techou.js', 'techou.css'];
   var env = window.TECHOU_UPDATE || { fetch: function (u, o) { return fetch(u, o); }, reload: function () { location.reload(); }, on: !window.TECHOU_TRANSPORT };
   var checkedAt = 0, waiting = '';
   function inUse() {
-    return saving || !!placing || !$('settings').hidden || !$('undo').hidden || !!document.querySelector('dialog[open], .dragging');
+    return saving || !!placing || !!$('tasks').dataset.busy || !!$('tNew').value || !$('settings').hidden || !$('undo').hidden || !!document.querySelector('dialog[open], .dragging');
   }
   function checkVersion() {
     if (!env.on || document.hidden || Date.now() - checkedAt < 60000) return Promise.resolve();
@@ -973,5 +1062,7 @@
   setInterval(function () { if (waiting) applyUpdate().catch(function () {}); else checkVersion(); }, 60000);
   if (window.TECHOU_UPDATE) { env.check = function () { checkedAt = 0; return checkVersion(); }; env.apply = applyUpdate; }   // 試験用
   checkVersion();
+  // タスクのアイコンから開いたとき（task/index.html）は、はじめからタスクを出す
+  if (document.body.dataset.start === 'tasks' && ready()) { tasksOn(true); showPage('tasks'); }
   refresh();
 })();

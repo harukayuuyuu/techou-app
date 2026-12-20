@@ -1051,7 +1051,7 @@
     } else if (x.type === 'open') {
       line('🔎 ' + x.query, 'h-title'); if (x.note) line(x.note, 'note');
       if (!x.found.length && !x.tasks.length) line('見つかりませんでした'); else line('開いて確かめてください。消すときは、開いた画面でご自身で行います。', 'note');
-      x.found.forEach(function (c) { button('📅 ' + evLabel(c), 'text h-open', function () { $('helper').close(); detail(c.ev, c.kind, c.ev.allDay ? allDayText(c.ev) : when(c.ev)); }, box); });
+      x.found.forEach(function (c) { button('📅 ' + evLabel(c), 'text h-open', function () { $('helper').close(); detail(c.ev, c.kind, c.ev.allDay ? allDayText(c.ev) : Core.dateLabel(Core.local(c.ev.start).date) + '　' + when(c.ev)); }, box); });
       x.tasks.forEach(function (t) { button('☑ ' + t.title, 'text h-open', function () { $('helper').close(); stage = t.stage; turn('tasks'); updateTasks(); }, box); });
       buttons('');
     } else { line(x.note || '読み取れませんでした'); buttons(''); }

@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="3bf92ada5ba9">
+<meta name="app-version" content="9e4a18b4136a">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
-<link rel="stylesheet" href="techou.css?v=3bf92ada5ba9">
+<link rel="stylesheet" href="techou.css?v=9e4a18b4136a">
 </head>
 <body data-start="tasks">
 <header>
@@ -30,6 +30,9 @@
     <p id="summary" class="summary" role="status"></p>
     <button id="free" class="text" hidden>空きを送る</button>
     <button id="today" class="text">今日</button>
+  </div>
+  <div id="helperBar" class="helper-bar" hidden>
+    <button id="toThanks">🤝 役立ち記録</button><button id="toHelper">💬 秘書に話す</button>
   </div>
   <div id="placing" class="placing" role="status" hidden>
     <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
@@ -80,7 +83,7 @@
 
 <section id="tasks" class="t-page" aria-labelledby="tHead" hidden>
   <div class="t-top">
-    <div class="t-head"><h2 id="tHead">タスク</h2><span id="tSaving" class="t-saving" role="status"></span><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
+    <div class="t-head"><h2 id="tHead">タスク</h2><span id="tSaving" class="t-saving" role="status"></span><button id="tHelper" aria-label="秘書に話す" hidden>💬</button><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
     <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
     <form id="tAdd" class="t-add" hidden>
       <input id="tNew" type="text" maxlength="200" autocomplete="off" aria-label="新しいタスク">
@@ -198,6 +201,49 @@
   </form>
 </dialog>
 
+<dialog id="helper" aria-labelledby="hHead">
+  <h2 id="hHead">秘書に話す</h2>
+  <form id="hForm">
+    <textarea id="hText" rows="3" maxlength="1000" aria-label="話す内容" placeholder="例：明日の10時から30分、打ち合わせ"></textarea>
+    <p class="note">キーボードのマイク（パソコンは Windows キー＋H）で話せます。患者さんの情報や、職員の給与・評価・健康のことは話さないでください。</p>
+    <div class="row">
+      <button id="hSend" class="main" type="submit">整理する</button>
+      <button id="hClose" class="text" type="button">閉じる</button>
+    </div>
+  </form>
+  <p id="hMsg" class="error" role="alert"></p>
+  <div id="hList" aria-live="polite"></div>
+</dialog>
+
+<dialog id="thanks" aria-labelledby="wHead">
+  <h2 id="wHead">役立ち記録</h2>
+  <form id="wForm">
+    <fieldset id="wKind">
+      <legend>種類</legend>
+      <label><input type="radio" name="wkind" value="self" checked> 自分の記録</label>
+      <label><input type="radio" name="wkind" value="words"> もらった言葉</label>
+    </fieldset>
+    <label>何が助かったか・役に立ったか<input id="wWhat" type="text" maxlength="300" autocomplete="off"></label>
+    <div class="pair even">
+      <label>誰が（名前か役割）<input id="wWho" type="text" maxlength="60" autocomplete="off"></label>
+      <label>日付<input id="wDate" type="date"></label>
+    </div>
+    <p class="note">職員の名前・役割と出来事だけを書きます。患者さんの情報は入れないでください。</p>
+    <p id="wError" class="error" role="alert"></p>
+    <div class="row">
+      <button id="wSave" class="main" type="submit">記録する</button>
+      <button id="wClose" class="text" type="button">閉じる</button>
+    </div>
+  </form>
+  <div class="w-nav">
+    <div class="switch" role="group" aria-label="見る長さ"><button id="wWeek" aria-pressed="true">週</button><button id="wMonth" aria-pressed="false">月</button></div>
+    <button id="wPrev" aria-label="前へ">‹</button><span id="wLabel"></span><button id="wNext" aria-label="次へ">›</button>
+  </div>
+  <label class="w-filter">見る種類<select id="wFilter"><option value="">すべて</option><option value="self">自分の記録</option><option value="words">もらった言葉</option></select></label>
+  <p id="wMsg" class="error" role="alert"></p>
+  <div id="wList"></div>
+</dialog>
+
 <dialog id="finder" aria-labelledby="fHead">
   <h2 id="fHead">予定を探す</h2>
   <form id="fForm" class="line-form">
@@ -230,7 +276,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=3bf92ada5ba9"></script>
-<script src="techou.js?v=3bf92ada5ba9"></script>
+<script src="core.js?v=9e4a18b4136a"></script>
+<script src="techou.js?v=9e4a18b4136a"></script>
 </body>
 </html>

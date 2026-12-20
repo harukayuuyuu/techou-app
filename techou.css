@@ -71,13 +71,13 @@ button.red, button.red:hover { background: #b42318; }
 button:disabled { opacity: .5; cursor: default; }
 dialog { max-height: 92dvh; overflow: auto; }
 dialog p { overflow-wrap: anywhere; }
-:is(#editor, #tEditor) label { display: block; font-size: 14px; margin: 10px 0; }
-:is(#editor, #tEditor) input[type=text], :is(#editor, #tEditor) input[type=date], :is(#editor, #tEditor) select, :is(#editor, #tEditor) textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 9px; border: 1px solid #aaa; border-radius: 6px; background: #fff; color: inherit; }
-:is(#editor, #tEditor) fieldset { border: 0; padding: 0; margin: 10px 0; font-size: 14px; }
-:is(#editor, #tEditor) legend { padding: 0; }
-:is(#editor, #tEditor) fieldset label { display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; font-size: 15px; min-height: 40px; }
-:is(#editor, #tEditor) input[type=radio], :is(#editor, #tEditor) input[type=checkbox] { width: 20px; height: 20px; flex: none; }
-:is(#editor, #tEditor) label.check { display: flex; gap: 8px; align-items: center; }
+:is(#editor, #tEditor, #thanks) label { display: block; font-size: 14px; margin: 10px 0; }
+:is(#editor, #tEditor, #thanks) input[type=text], :is(#editor, #tEditor, #thanks) input[type=date], :is(#editor, #tEditor, #thanks) select, :is(#editor, #tEditor, #thanks) textarea { display: block; width: 100%; font: inherit; font-size: 16px; padding: 9px; border: 1px solid #aaa; border-radius: 6px; background: #fff; color: inherit; }
+:is(#editor, #tEditor, #thanks) fieldset { border: 0; padding: 0; margin: 10px 0; font-size: 14px; }
+:is(#editor, #tEditor, #thanks) legend { padding: 0; }
+:is(#editor, #tEditor, #thanks) fieldset label { display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; font-size: 15px; min-height: 40px; }
+:is(#editor, #tEditor, #thanks) input[type=radio], :is(#editor, #tEditor, #thanks) input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+:is(#editor, #tEditor, #thanks) label.check { display: flex; gap: 8px; align-items: center; }
 .pair { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
 .note { font-size: 13px; color: var(--soft); margin: 4px 0; }
 .note:empty { display: none; }
@@ -155,11 +155,11 @@ dialog p { overflow-wrap: anywhere; }
 }
 /* 繰り返す曜日 */
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-:is(#editor, #tEditor) .days label { margin: 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #aaa; border-radius: 8px; background: #fff; font-size: 16px; cursor: pointer; }
-:is(#editor, #tEditor) .days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-:is(#editor, #tEditor) .days label:has(:checked) { background: var(--green); border-color: var(--green); color: #fff; font-weight: bold; }
-:is(#editor, #tEditor) .days label:has(:disabled) { cursor: default; }
-:is(#editor, #tEditor) .days label:has(:focus-visible) { outline: 3px solid #7fb39a; outline-offset: 1px; }
+:is(#editor, #tEditor, #thanks) .days label { margin: 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #aaa; border-radius: 8px; background: #fff; font-size: 16px; cursor: pointer; }
+:is(#editor, #tEditor, #thanks) .days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+:is(#editor, #tEditor, #thanks) .days label:has(:checked) { background: var(--green); border-color: var(--green); color: #fff; font-weight: bold; }
+:is(#editor, #tEditor, #thanks) .days label:has(:disabled) { cursor: default; }
+:is(#editor, #tEditor, #thanks) .days label:has(:focus-visible) { outline: 3px solid #7fb39a; outline-offset: 1px; }
 /* ②の⭐ */
 .star { font-size: 22px; line-height: 1; vertical-align: -4px; margin-right: 4px; font-weight: normal; }
 .mid .star { font-size: 18px; vertical-align: -3px; }
@@ -258,3 +258,22 @@ body.both { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1
 .k-step { display: flex; gap: 4px; align-items: center; margin: 4px 0; }
 .k-step input { flex: 1; min-width: 0; margin: 0; }
 .k-step.is-done input { color: var(--soft); text-decoration: line-through; }
+/* 秘書・役立ち記録 */
+.helper-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.helper-bar button { font-size: 15px; min-height: 40px; border: 1px solid #b9b5a8; background: #fff; }
+.helper-bar button:hover { background: #efede3; }
+#hText { width: 100%; font: inherit; font-size: 16px; padding: 10px; border: 1px solid #aaa; border-radius: 8px; background: #fff; color: inherit; }
+#helper, #thanks { width: min(94vw, 480px); }
+.h-card { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #b9b5a8; border-radius: 10px; background: #fff; }
+.h-title { font-size: 17px; font-weight: bold; overflow-wrap: anywhere; }
+.h-line { font-size: 15px; overflow-wrap: anywhere; } .h-line:empty { display: none; }
+.h-warn { font-size: 15px; color: #b42318; }
+.h-done { font-size: 16px; font-weight: bold; color: #24563f; }
+.h-card .row { margin-top: 8px; }
+.h-pick label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 15px; }
+.h-pick input { width: 20px; height: 20px; flex: none; }
+button.h-open { display: block; width: 100%; text-align: left; white-space: normal; border: 1px solid var(--line); margin: 6px 0; padding: 8px 10px; }
+.w-nav { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+#wLabel { flex: 1; text-align: center; font-size: 15px; }
+.w-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+button:disabled { opacity: .45; cursor: default; }

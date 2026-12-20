@@ -53,6 +53,7 @@
       if (!(r.api >= 9)) throw new Error(OLD_GAS);
       var fresh = !prefs;
       loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = false;
+      helperOn(r.helper);
       render(r); shown = key;
       if (!known) {                          // タスクのアイコンから開いて、はじめて返事が届いたとき
         known = true;
@@ -292,7 +293,7 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor', 'tEditor', 'finder', 'sender'].forEach(function (id) {
+  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
@@ -931,6 +932,180 @@
     all.forEach(function (s) { if (s.value) out[s.dataset.id] = s.value; });
     return out;
   }
+
+  /* ---------- 秘書：文章 → 提案カード → いいよ → 書き込む ----------
+   * AI の返事で、そのまま書き込むのは「はっきりした、重ならない予定の追加」だけ（GAS が auto を付けたもの）。ほかは「いいよ」を押すまで書かない。
+   * 消す操作は出さない。対象の予定を開くだけで、消すのは本人が行う */
+  var helper = null;
+  function helperOn(h) {
+    helper = h || null;
+    $('helperBar').hidden = !helper; $('tHelper').hidden = !helper;
+    if (helper && /[?&]open=thanks\b/.test(location.search) && !openedOnce) { openedOnce = true; openThanks(); }
+  }
+  var openedOnce = false;                    // アイコンの長押し（ショートカット）から開いたとき、1回だけ
+  function openHelper() {
+    $('hMsg').textContent = helper.ai ? '' : 'AI には、まだつないでいません。つなぐと、ここで話した内容を整理できます。';
+    $('hSend').disabled = !helper.ai; $('helper').showModal(); $('hText').focus();
+  }
+  $('toHelper').onclick = $('tHelper').onclick = openHelper;
+  $('hClose').onclick = function () { $('helper').close(); };
+  $('hForm').onsubmit = function (e) {
+    e.preventDefault();
+    var text = $('hText').value.trim();
+    if ($('helper').dataset.busy) return;
+    if (!text) { $('hText').focus(); return; }
+    working($('helper'), true); $('hMsg').textContent = ''; $('hList').textContent = ''; el('note', '整理しています…', $('hList'));
+    ask('propose', { text: text }).then(function (r) {
+      working($('helper'), false); $('hList').textContent = ''; $('hText').value = '';
+      r.items.reduce(function (wait, x) { var c = card(x); return x.auto ? wait.then(c.go) : wait; }, Promise.resolve());   // 自動の分は、順番に入れる
+    }, function (err) { working($('helper'), false); $('hList').textContent = ''; $('hMsg').textContent = explain(err); });
+  };
+
+  function dayTime(d, t, len) { return (d ? Core.dateLabel(d) : '日付が未定') + '　' + (t ? t.replace(/^0/, '') + '–' + Core.hm((Core.parseHM(t) + len) % 1440) + '（' + Core.duration(len) + '）' : '時刻が未定'); }
+  function button(text, cls, fn, box) { var b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.onclick = fn; box.appendChild(b); return b; }
+
+  // 1つの提案。go() で書き込む。do_ は書き込みの本体で、終わったら { text, undo } を返す
+  function card(x) {
+    var box = el('h-card', '', $('hList')), id = newId(), picked = 0, state = null, row, done = false;
+    function line(t, cls) { return el(cls || 'h-line', t, box); }
+    function refreshAll() { refresh(); if (taskData) updateTasks(); }
+    function finish(r) {
+      done = true; row.textContent = ''; state.textContent = '✓ ' + r.text; state.className = 'h-done';
+      if (r.undo) button('元に戻す', 'text', function () {
+        var b = this; b.disabled = true; state.textContent = '戻しています…';
+        r.undo().then(function () { row.textContent = ''; state.textContent = '元に戻しました'; state.className = 'h-line'; refreshAll(); }, function (e) { b.disabled = false; state.textContent = '戻せませんでした：' + explain(e); });
+      }, row);
+      refreshAll();
+    }
+    function go() {
+      if (done) return Promise.resolve();
+      working(box, true); state.textContent = '書き込んでいます…'; state.className = 'h-line';
+      return run().then(function (r) { working(box, false); finish(r); }, function (e) { working(box, false); state.textContent = '書き込めたか確かめられませんでした：' + explain(e); state.className = 'error'; });
+    }
+    function buttons(ok, fix) {
+      state = line('', 'h-line'); row = el('row', '', box);
+      if (ok) button(ok, 'main', go, row);
+      if (fix) button('直してから', 'text', fix, row);
+      button('やめる', 'text', function () { box.remove(); }, row);
+    }
+    // 候補が2つ以上あるときは、本人に選んでもらう
+    function choose(list, label) {
+      if (list.length < 2) return;
+      var f = el('h-pick', '', box);
+      list.forEach(function (t, i) {
+        var l = document.createElement('label'), r = document.createElement('input'); r.type = 'radio'; r.name = 'pick' + id; r.checked = i === 0; r.onchange = function () { picked = i; };
+        l.appendChild(r); l.appendChild(document.createTextNode(label(t))); f.appendChild(l);
+      });
+    }
+    function evLabel(c) { return c.ev.title + '　' + (c.ev.allDay ? Core.dateLabel(c.ev.start) + ' 終日' : Core.dateLabel(Core.local(c.ev.start).date) + ' ' + Core.hm(Core.local(c.ev.start).minute)); }
+    var run = function () { return Promise.resolve({ text: '' }); };
+
+    if (x.type === 'event_add') {
+      line('📅 ' + x.title, 'h-title'); line(x.allDay ? (x.date ? Core.dateLabel(x.date) : '日付が未定') + '　終日' : dayTime(x.date, x.time, x.minutes));
+      var c0 = prefs.categories.filter(function (c) { return c.id === x.category; })[0];
+      line((x.kind === 'fixed' ? '🔒 動かせない予定' : '動かせる予定') + (c0 ? '・' + c0.name : '') + (x.matrix ? '・' + MATRIX[x.matrix] : ''), 'note');
+      x.notes.forEach(function (n) { line(n, 'note'); });
+      if (x.clash && x.clash.length) line('⚠️ 重なっています：' + x.clash.join('、'), 'h-warn');
+      var ready1 = x.date && (x.time || x.allDay);
+      run = function () {
+        var body = { by: 'ai', id: id, kind: x.kind, title: x.title, comment: x.comment, location: x.location, category: x.category, matrix: x.matrix, date: x.date };
+        if (x.allDay) { body.allDay = true; body.endDate = x.date; } else { body.time = x.time; body.minutes = x.minutes; }
+        return ask('createEvent', body).then(function (r) { return { text: '入れました', undo: function () { return ask('deleteEvent', { by: 'ai', kind: x.kind, id: id, etag: r.event.etag }); } }; });
+      };
+      buttons(ready1 ? 'いいよ' : '', function () {
+        $('helper').close(); edit(null, x.kind, x.time ? Core.parseHM(x.time) : 9 * 60, x.minutes || 60, x.date || date);
+        $('eTitle').value = x.title; fillCategory(x.title); $('eCat').value = x.category; $('eMatrix').value = x.matrix; $('eComment').value = x.comment; $('ePlace').value = x.location; $('eAll').checked = x.allDay; showNote(); box.remove();
+      });
+      if (!ready1) state.textContent = '日付と時刻を「直してから」で選んでください';
+    } else if (x.type === 'event_change') {
+      line('📅 予定を変える：' + x.query, 'h-title');
+      if (!x.found.length) { line('「' + x.query + '」の予定が見つかりませんでした（今日から60日、直せる予定だけ）'); buttons(''); return { go: go }; }
+      if (x.found.length === 1) line(evLabel(x.found[0])); choose(x.found, evLabel);
+      line('→ ' + [x.change.title ? '名前を「' + x.change.title + '」' : '', x.change.date ? Core.dateLabel(x.change.date) : '', x.change.time ? x.change.time.replace(/^0/, '') + 'から' : '', x.change.minutes ? Core.duration(x.change.minutes) : ''].filter(String).join('・') + ' に変える');
+      run = function () {
+        var f = x.found[picked], ev = f.ev, why = ev.biz ? '事業の予定は「次は、誰に届ける？」で直してください' : ev.locked ? ev.locked + 'なので、Google カレンダーで直してください' : ev.allDay ? '終日の予定は、予定を開いて直してください' : '';
+        if (why) return Promise.reject(new Error(why));
+        var at = Core.local(ev.start), was = { date: at.date, time: ('0' + Core.hm(at.minute)).slice(-5), minutes: (Date.parse(ev.end) - Date.parse(ev.start)) / 60000 };
+        function body(w, title, etag) { var b = { by: 'ai', kind: f.kind, id: ev.id, etag: etag, date: w.date, time: w.time, minutes: w.minutes }; if (title) b.title = title; return b; }
+        var to = { date: x.change.date || was.date, time: x.change.time || was.time, minutes: x.change.minutes || was.minutes };
+        return ask('updateEvent', body(to, x.change.title, ev.etag)).then(function (r) { return { text: '変えました', undo: function () { return ask('updateEvent', body(was, x.change.title ? ev.title : '', r.event.etag)); } }; });
+      };
+      buttons('いいよ');
+    } else if (x.type === 'task_add') {
+      line('☑ ' + x.title, 'h-title');
+      line([STAGE.filter(function (s) { return s[0] === x.stage; })[0][1], x.due ? shortDate(x.due) + 'まで' : '', x.estimate ? Core.duration(x.estimate) : '', x.repeat !== 'none' ? '🔁' : ''].filter(String).join('・') + ' のタスクにする');
+      run = function () {
+        return ask('addTask', { by: 'ai', id: id, title: x.title, stage: x.stage, due: x.due, repeat: x.repeat, estimate: x.estimate, categoryId: x.categoryId }).then(function () { return { text: 'タスクに入れました（直すときは、タスクの画面で）' }; });
+      };
+      buttons('いいよ');
+    } else if (x.type === 'task_done') {
+      line('☑ 完了にする：' + x.query, 'h-title');
+      if (!x.found.length) { line('「' + x.query + '」のタスクが見つかりませんでした'); buttons(''); return { go: go }; }
+      if (x.found.length === 1) line(x.found[0].title); choose(x.found, function (t) { return t.title; });
+      run = function () { var t = x.found[picked]; return ask('completeTask', { by: 'ai', id: t.id }).then(function () { return { text: '完了にしました', undo: function () { return ask('uncompleteTask', { by: 'ai', id: t.id }); } }; }); };
+      buttons('いいよ');
+    } else if (x.type === 'thanks') {
+      line('🤝 ' + x.what, 'h-title'); line((x.kind === 'words' ? 'もらった言葉' : '自分の記録') + (x.who ? '・' + x.who : '') + '・' + Core.dateLabel(x.date));
+      run = function () { return ask('addThanks', { by: 'ai', id: id, date: x.date, kind: x.kind, who: x.who, what: x.what }).then(function () { return { text: '記録しました', undo: function () { return ask('removeThanks', { by: 'ai', id: id }); } }; }); };
+      buttons('いいよ', function () { $('helper').close(); openThanks(x); box.remove(); });
+    } else if (x.type === 'open') {
+      line('🔎 ' + x.query, 'h-title'); if (x.note) line(x.note, 'note');
+      if (!x.found.length && !x.tasks.length) line('見つかりませんでした'); else line('開いて確かめてください。消すときは、開いた画面でご自身で行います。', 'note');
+      x.found.forEach(function (c) { button('📅 ' + evLabel(c), 'text h-open', function () { $('helper').close(); detail(c.ev, c.kind, c.ev.allDay ? allDayText(c.ev) : when(c.ev)); }, box); });
+      x.tasks.forEach(function (t) { button('☑ ' + t.title, 'text h-open', function () { $('helper').close(); stage = t.stage; turn('tasks'); updateTasks(); }, box); });
+      buttons('');
+    } else { line(x.note || '読み取れませんでした'); buttons(''); }
+    return { go: go };
+  }
+
+  /* ---------- 役立ち記録（事実の一覧だけ。件数や点数は出さない） ---------- */
+  var span = 'week', base = Core.now().date, thanksItems = [], thanksTurn = 0, writingThanks = null;
+  function openThanks(x) {
+    base = Core.now().date; writingThanks = null;
+    $('wWhat').value = x && x.what ? x.what : ''; $('wWho').value = x && x.who ? x.who : ''; $('wDate').value = x && x.date ? x.date : base; $('wDate').max = base;
+    $('wForm').elements.wkind.value = x && x.kind ? x.kind : 'self'; $('wError').textContent = '';
+    $('thanks').showModal(); $('thanks').scrollTop = 0; if (!x || !x.what) $('wWhat').focus(); showThanks();
+  }
+  $('toThanks').onclick = function () { openThanks(); };
+  $('wClose').onclick = function () { $('thanks').close(); };
+  function range() {
+    if (span === 'week') { var a = Core.weekStart(base); return { from: a, to: Core.addDays(a, 6), label: shortDate(a) + '〜' + shortDate(Core.addDays(a, 6)) }; }
+    return { from: base.slice(0, 8) + '01', to: monthEnd(base), label: base.slice(0, 4) + '年' + Number(base.slice(5, 7)) + '月' };
+  }
+  function showThanks() {
+    var r = range(), mine = ++thanksTurn;
+    $('wWeek').setAttribute('aria-pressed', String(span === 'week')); $('wMonth').setAttribute('aria-pressed', String(span === 'month'));
+    $('wLabel').textContent = r.label; $('wNext').disabled = r.to >= Core.now().date; $('wMsg').textContent = ''; $('wList').textContent = ''; el('note', '読み込み中…', $('wList'));
+    ask('listThanks', { from: r.from, to: r.to }).then(function (x) { if (mine === thanksTurn) { thanksItems = x.items; drawThanks(); } })
+      .catch(function (e) { if (mine === thanksTurn) { $('wList').textContent = ''; $('wMsg').textContent = '読めませんでした：' + explain(e); } });
+  }
+  function drawThanks() {
+    var f = $('wFilter').value, list = thanksItems.filter(function (x) { return !f || x.kind === f; }), last = '';
+    $('wList').textContent = ''; if (!list.length) el('note', 'この期間の記録はありません。', $('wList'));
+    list.forEach(function (x) {
+      if (x.date !== last) { el('fhead', Core.dateLabel(x.date), $('wList')); last = x.date; }
+      var row = el('w-item', '', $('wList')), t = el('t-text', '', row); el('', x.what, t); el('note', (x.kind === 'words' ? 'もらった言葉' : '自分の記録') + (x.who ? '・' + x.who : '') + (x.task ? '・' + x.task : ''), t);
+      var b = button('消す', 'text', function () {
+        if (b.textContent === '消す') { b.textContent = '本当に消す'; b.classList.add('danger'); return; }
+        b.disabled = true; ask('removeThanks', { id: x.id }).then(showThanks, function (e) { b.disabled = false; $('wMsg').textContent = '消せませんでした：' + explain(e); });
+      }, row);
+      b.setAttribute('aria-label', x.what + 'を消す');
+    });
+  }
+  $('wFilter').onchange = drawThanks;
+  $('wWeek').onclick = function () { span = 'week'; showThanks(); }; $('wMonth').onclick = function () { span = 'month'; showThanks(); };
+  function move(n) { base = span === 'week' ? Core.addDays(base, n * 7) : n < 0 ? Core.addDays(base.slice(0, 8) + '01', -1) : Core.addDays(monthEnd(base), 1); if (base > Core.now().date) base = Core.now().date; showThanks(); }
+  $('wPrev').onclick = function () { move(-1); }; $('wNext').onclick = function () { move(1); };
+  $('wForm').onsubmit = function (e) {
+    e.preventDefault();
+    if ($('thanks').dataset.busy) return;
+    var b = { date: $('wDate').value || Core.now().date, kind: $('wForm').elements.wkind.value, who: $('wWho').value.trim(), what: $('wWhat').value.trim() }, key = JSON.stringify(b);
+    if (!b.what) { $('wError').textContent = '何が助かったかを入れてください'; $('wWhat').focus(); return; }
+    if (!writingThanks || writingThanks.key !== key) writingThanks = { key: key, id: newId() };   // 通信が切れてやり直しても、2つできないように
+    b.id = writingThanks.id; $('wError').textContent = ''; working($('thanks'), true);
+    ask('addThanks', b).then(function () { writingThanks = null; $('wWhat').value = $('wWho').value = ''; base = b.date; showThanks(); }, function (err) { $('wError').textContent = '記録できたか確かめられませんでした：' + explain(err); })
+      .then(function () { working($('thanks'), false); $('wNext').disabled = range().to >= Core.now().date; });
+  };
 
   /* ---------- 探す ---------- */
   $('find').onclick = function () {

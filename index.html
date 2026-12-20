@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="afb9523daeca">
+<meta name="app-version" content="b58dd756599a">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="techou.css?v=afb9523daeca">
+<link rel="stylesheet" href="techou.css?v=b58dd756599a">
 </head>
 <body>
 <header>
@@ -35,6 +35,10 @@
   </div>
   <div id="placing" class="placing" role="status" hidden>
     <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
+  </div>
+  <div id="thinkBar" class="think-bar" role="status" hidden>
+    <p id="thinkText"></p>
+    <div class="row"><button id="thinkOk" class="main">OK</button><button id="thinkNo" class="text">今日はしない</button></div>
   </div>
 </header>
 
@@ -80,10 +84,6 @@
 </section>
 
 <main id="day">
-  <div id="thinkBar" class="think-bar" role="status" hidden>
-    <p id="thinkText"></p>
-    <div class="row"><button id="thinkOk" class="main">OK</button><button id="thinkNo" class="text">今日はしない</button></div>
-  </div>
   <div id="message" class="error" role="alert"></div>
   <div id="heads" class="heads"></div>
   <div id="timeline" class="timeline"></div>
@@ -320,7 +320,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=afb9523daeca"></script>
-<script src="techou.js?v=afb9523daeca"></script>
+<script src="core.js?v=b58dd756599a"></script>
+<script src="techou.js?v=b58dd756599a"></script>
 </body>
 </html>

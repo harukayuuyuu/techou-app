@@ -285,6 +285,6 @@ button:disabled { opacity: .45; cursor: default; }
 #night fieldset label { display: inline-flex; align-items: center; min-height: 44px; margin-right: 14px; font-size: 16px; }
 #night fieldset input { width: 20px; height: 20px; margin-right: 6px; }
 .n-past { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-.think-bar { margin: 8px 0; padding: 10px 12px; border: 1px solid oklch(.72 .08 180); border-radius: 10px; background: oklch(.96 .025 180); }
+.think-bar { margin: 6px 0 0; padding: 10px 12px; border: 1px solid oklch(.72 .08 180); border-radius: 10px; background: oklch(.96 .025 180); }
 .think-bar p { margin: 0 0 8px; white-space: pre-line; font-size: 16px; }
 .ev.think { background: oklch(.9 .05 180) !important; border-color: oklch(.55 .09 180) !important; border-style: double !important; color: #123c3a !important; }

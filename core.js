@@ -179,5 +179,17 @@ var Core = (function () {
     return { text: due === addDays(today, 1) ? '明日まで' : short + 'まで', late: false };
   }
 
-  return { taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  // 考える時間を置く時刻。15時にいちばん近い空き。なければ null
+  function thinkSlot(list, now, minutes) {
+    var best = null, from = Math.ceil(now / STEP) * STEP;
+    list.forEach(function (g) {
+      var a = Math.ceil(Math.max(g.start, from) / STEP) * STEP, z = Math.floor((g.end - minutes) / STEP) * STEP;
+      if (z < a) return;
+      var at = Math.max(a, Math.min(900, z));
+      if (best === null || Math.abs(at - 900) < Math.abs(best - 900)) best = at;
+    });
+    return best;
+  }
+
+  return { fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

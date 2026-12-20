@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="e7c9d581483f">
+<meta name="app-version" content="afb9523daeca">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="techou.css?v=e7c9d581483f">
+<link rel="stylesheet" href="techou.css?v=afb9523daeca">
 </head>
 <body>
 <header>
@@ -31,7 +31,7 @@
     <button id="today" class="text">今日</button>
   </div>
   <div id="helperBar" class="helper-bar" hidden>
-    <button id="toThanks">🤝 役立ち記録</button><button id="toHelper">💬 秘書に話す</button>
+    <button id="toThanks">🤝 役立ち記録</button><button id="toHelper">💬 秘書に話す</button><button id="toNight" hidden>🌙 振り返り</button>
   </div>
   <div id="placing" class="placing" role="status" hidden>
     <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
@@ -56,6 +56,11 @@
       <p>「わたしのタスク」の分類を、手帳のどの種類の色で置くかを選びます。</p>
       <div id="taskCatList"></div>
     </div>
+    <div id="peopleBox" hidden>
+      <h2>人と関わる</h2>
+      <label>名前にこの言葉が入っている予定・タスクを「人と関わる」と見ます（「、」で区切る）。考える時間の長さを決めるのに使います
+        <input id="pPeople" type="text" autocomplete="off"></label>
+    </div>
     <h2>事業家アプリ</h2>
     <label>「次は、誰に届ける？」の URL（/exec で終わる）。事業の予定から開けるようになります
       <input id="pBiz" type="url" autocomplete="off" spellcheck="false"></label>
@@ -75,6 +80,10 @@
 </section>
 
 <main id="day">
+  <div id="thinkBar" class="think-bar" role="status" hidden>
+    <p id="thinkText"></p>
+    <div class="row"><button id="thinkOk" class="main">OK</button><button id="thinkNo" class="text">今日はしない</button></div>
+  </div>
   <div id="message" class="error" role="alert"></div>
   <div id="heads" class="heads"></div>
   <div id="timeline" class="timeline"></div>
@@ -159,6 +168,8 @@
       <label>種類<select id="eCat"></select></label>
       <label>マトリックス<select id="eMatrix"></select></label>
     </div>
+    <label id="eThinkBox" class="check"><input id="eThink" type="checkbox"> 🌿 考える時間（ひとりで静かに考える。AI での作業は入れない）</label>
+    <label id="ePeopleBox">人と関わる<select id="ePeople"></select></label>
     <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="2" maxlength="4000"></textarea></label>
     <label>場所・リンク（通知から開けます）<input id="ePlace" type="text" maxlength="1000" autocomplete="off" placeholder="住所・店の名前・Zoom のリンク"></label>
     <p class="note">コメントにリンクを貼ると、ここにも自動で入ります。</p>
@@ -187,6 +198,10 @@
       <label>繰り返し<select id="kRepeat"></select></label>
     </div>
     <label>かかる時間の目安<select id="kEst"></select></label>
+    <div id="kMarks">
+      <label class="check"><input id="kPeople" type="checkbox"> 人と関わる</label>
+      <label class="check"><input id="kSystem" type="checkbox"> 仕組み（終わって2週間後に「使い心地を聞く」を出す）</label>
+    </div>
     <fieldset class="k-steps">
       <legend>STEP（最初の1つは、5分でできる大きさに）</legend>
       <div id="kSteps"></div>
@@ -204,8 +219,10 @@
   <h2 id="hHead">秘書に話す</h2>
   <form id="hForm">
     <textarea id="hText" rows="3" maxlength="1000" aria-label="話す内容" placeholder="例：明日の10時から30分、打ち合わせ"></textarea>
-    <p class="note">キーボードのマイク（パソコンは Windows キー＋H）で話せます。職員は「受付さん」のように役割で呼び、名前は話さないでください。患者さんの情報や、職員の給与・評価・健康のことも話さないでください。</p>
+    <p class="note">「🎤 話す」か、キーボードのマイク（パソコンは Windows キー＋H）で話せます。声は、文字にするために Google などの音声入力へ送られます。職員は「受付さん」のように役割で呼び、名前は話さないでください。患者さんの情報や、職員の給与・評価・健康のことも話さないでください。</p>
+    <p id="hHear" class="h-hear" role="status"></p>
     <div class="row">
+      <button id="hMic" type="button" aria-pressed="false" hidden>🎤 話す</button>
       <button id="hSend" class="main" type="submit">整理する</button>
       <button id="hClose" class="text" type="button">閉じる</button>
     </div>
@@ -228,6 +245,7 @@
       <label>日付<input id="wDate" type="date"></label>
     </div>
     <p class="note">職員の名前・役割と出来事だけを書きます。患者さんの情報は入れないでください。</p>
+    <p id="wNote" class="note"></p>
     <p id="wError" class="error" role="alert"></p>
     <div class="row">
       <button id="wSave" class="main" type="submit">記録する</button>
@@ -241,6 +259,33 @@
   <label class="w-filter">見る種類<select id="wFilter"><option value="">すべて</option><option value="self">自分の記録</option><option value="words">もらった言葉</option></select></label>
   <p id="wMsg" class="error" role="alert"></p>
   <div id="wList"></div>
+</dialog>
+
+<dialog id="night" aria-labelledby="nHead">
+  <h2 id="nHead">夜の振り返り</h2>
+  <p id="nDay" class="note"></p>
+  <p id="nMsg" class="error" role="alert"></p>
+  <div id="nBody" hidden>
+    <fieldset id="nMood"><legend>今日の調子</legend></fieldset>
+    <fieldset id="nThought"><legend>今日、ただ考える時間は取れた？</legend></fieldset>
+    <p id="nSaved" class="note" role="status"></p>
+    <h3>今日、役に立ったこと</h3>
+    <p class="note">役に立ったものを押して、「誰が・どう助かったか」を書きます。</p>
+    <div id="nThings"></div>
+    <form id="nForm" hidden>
+      <p id="nPicked" class="h-title"></p>
+      <label>何が助かったか・役に立ったか<input id="nWhat" type="text" maxlength="300" autocomplete="off"></label>
+      <label>誰が（名前か役割）<input id="nWho" type="text" maxlength="60" autocomplete="off"></label>
+      <p class="note">患者さんの情報は入れないでください。</p>
+      <p id="nError" class="error" role="alert"></p>
+      <div class="row"><button class="main" type="submit">記録する</button><button id="nCancel" class="text" type="button">やめる</button></div>
+    </form>
+    <h3>今日の役立ち記録</h3>
+    <div id="nThanks"></div>
+  </div>
+  <button id="nPast" class="text" type="button">これまでを見る</button>
+  <div id="nList"></div>
+  <button id="nClose" class="text" type="button">閉じる</button>
 </dialog>
 
 <dialog id="finder" aria-labelledby="fHead">
@@ -275,7 +320,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=e7c9d581483f"></script>
-<script src="techou.js?v=e7c9d581483f"></script>
+<script src="core.js?v=afb9523daeca"></script>
+<script src="techou.js?v=afb9523daeca"></script>
 </body>
 </html>

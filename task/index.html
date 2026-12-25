@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="b58dd756599a">
+<meta name="app-version" content="d64e99874990">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
-<link rel="stylesheet" href="techou.css?v=b58dd756599a">
+<link rel="stylesheet" href="techou.css?v=d64e99874990">
 </head>
 <body data-start="tasks">
 <header>
@@ -221,6 +221,7 @@
   <form id="hForm">
     <textarea id="hText" rows="3" maxlength="1000" aria-label="話す内容" placeholder="例：明日の10時から30分、打ち合わせ"></textarea>
     <p class="note">「🎤 話す」か、キーボードのマイク（パソコンは Windows キー＋H）で話せます。声は、文字にするために Google などの音声入力へ送られます。職員は「受付さん」のように役割で呼び、名前は話さないでください。患者さんの情報や、職員の給与・評価・健康のことも話さないでください。</p>
+    <p id="hPeopleNote" class="note" hidden>縁つむぎ・次は誰にの話もできます（「今日〇〇さんと会って…」「〇〇さんとのアポ、話が届いた」など）。登録してある人の名前は、記号に置きかえてから AI に送ります。まだ登録していない人の名前は、そのまま送られます。</p>
     <p id="hHear" class="h-hear" role="status"></p>
     <div class="row">
       <button id="hMic" type="button" aria-pressed="false" hidden>🎤 話す</button>
@@ -321,7 +322,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=b58dd756599a"></script>
-<script src="techou.js?v=b58dd756599a"></script>
+<script src="core.js?v=d64e99874990"></script>
+<script src="techou.js?v=d64e99874990"></script>
 </body>
 </html>

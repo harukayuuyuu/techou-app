@@ -956,6 +956,7 @@
   }
   var openedOnce = false;                    // アイコンの長押し（ショートカット）から開いたとき、1回だけ
   function openHelper() {
+    $('hPeopleNote').hidden = !(helper.people || helper.biz);
     $('hMsg').textContent = helper.ai ? '' : 'AI には、まだつないでいません。つなぐと、ここで話した内容を整理できます。';
     $('hSend').disabled = !helper.ai; $('helper').showModal(); $('hText').focus();
   }
@@ -1123,8 +1124,78 @@
       x.found.forEach(function (c) { button('📅 ' + evLabel(c), 'text h-open', function () { $('helper').close(); detail(c.ev, c.kind, c.ev.allDay ? allDayText(c.ev) : Core.dateLabel(Core.local(c.ev.start).date) + '　' + when(c.ev)); }, box); });
       x.tasks.forEach(function (t) { button('☑ ' + t.title, 'text h-open', function () { $('helper').close(); stage = t.stage; turn('tasks'); updateTasks(); }, box); });
       buttons('');
+    } else if (x.type === 'visit' || x.type === 'person_add' || x.type === 'apo' || x.type === 'meeting') {
+      peopleCard(x, { id: id, line: line, buttons: buttons, choose: choose, box: box, picked: function () { return picked; }, setRun: function (f) { run = f; }, state: function () { return state; } });
     } else { line(x.note || '読み取れませんでした'); buttons(''); }
     return { go: go };
+  }
+
+  /* ---------- 秘書：縁つむぎ・次は誰に（段階H）。人を決めるのは本人。AI が決めた人のまま書かない ---------- */
+  function personLabel(p) { return p ? p.name + (p.kana ? '（' + p.kana + '）' : '') : '縁つむぎの人とはつなげない'; }
+  function undoOf(id) { return function () { return ask('undoWrite', { by: 'ai', id: id }); }; }
+  function peopleCard(x, c) {
+    var line = c.line, id = c.id;
+    if (x.type === 'visit') {
+      line('👤 面会記録：' + x.who + 'さん', 'h-title'); line(Core.dateLabel(x.date) + (x.place ? '・' + x.place : '')); if (x.content) line(x.content, 'note');
+      if (!x.people.length) {
+        line('縁つむぎに「' + x.who + '」さんが見つかりません。新しい人として登録してから、記録します。', 'h-warn');
+        c.setRun(function () {
+          return ask('addPerson', { by: 'ai', id: newId(), name: x.who }).then(function (r) {
+            return ask('addVisit', { by: 'ai', id: id, personId: r.person.id, date: x.date, place: x.place, content: x.content });
+          }).then(function () { return { text: '登録して、記録しました（直すときは、縁つむぎで）' }; });
+        });
+        c.buttons('登録して記録');
+        return;
+      }
+      if (x.people.length === 1) line(personLabel(x.people[0])); else line('どの人ですか？', 'note');
+      c.choose(x.people, personLabel);
+      c.setRun(function () {
+        return ask('addVisit', { by: 'ai', id: id, personId: x.people[c.picked()].id, date: x.date, place: x.place, content: x.content })
+          .then(function () { return { text: '面会記録に入れました（直すときは、縁つむぎで）', undo: undoOf(id) }; });
+      });
+      c.buttons('いいよ');
+    } else if (x.type === 'person_add') {
+      line('👤 新しい人：' + x.name + (x.kana ? '（' + x.kana + '）' : ''), 'h-title'); x.notes.forEach(function (n) { line(n, 'note'); });
+      if (x.same.length) line('⚠️ 似た名前の人がいます：' + x.same.map(personLabel).join('、') + '。同じ人なら「やめる」を押してください。', 'h-warn');
+      c.setRun(function () {
+        return ask('addPerson', { by: 'ai', id: id, name: x.name, kana: x.kana, sameOk: x.same.length > 0 }).then(function () { return { text: '縁つむぎに登録しました（電話などは、縁つむぎで書いてください）', undo: undoOf(id) }; });
+      });
+      c.buttons(x.same.length ? '別の人として登録' : 'いいよ');
+    } else if (x.type === 'apo') {
+      line('🤝 アポ：' + x.who + 'さん', 'h-title');
+      line((x.match ? '予定のアポ（' + Core.dateLabel(x.date) + (x.match.time ? ' ' + x.match.time.replace(/^0/, '') : '') + '）を「実施」にします' : x.status + '・' + (x.date ? Core.dateLabel(x.date) : '日付が未定') + (x.time ? ' ' + x.time.replace(/^0/, '') : '')));
+      if (x.good.length) line('札：' + x.good.join('、'), 'note');
+      if (x.reaction) line('反応：' + x.reaction, 'note');
+      if (x.next) line('次の一手：' + x.next, 'note');
+      var list = x.people.length ? x.people.concat([null]) : [], plan = !x.match && x.status === '予定' && x.date && x.time, also = null;
+      if (!x.match && list.length) { if (x.people.length === 1) line('縁つむぎ：' + personLabel(x.people[0]), 'note'); c.choose(list, personLabel); }
+      if (plan) {
+        var l = document.createElement('label'); also = document.createElement('input'); also.type = 'checkbox'; also.checked = true;
+        l.className = 'h-also'; l.appendChild(also); l.appendChild(document.createTextNode('手帳にも「アポ（' + x.who + 'さん）」を入れる')); c.box.appendChild(l);
+      }
+      c.setRun(function () {
+        var p = list.length ? list[c.picked()] : null, body = x.match ? { by: 'ai', id: id, match: x.match.id, good: x.good, reaction: x.reaction, next: x.next }
+          : { by: 'ai', id: id, date: x.date, time: x.time, status: x.status, who: x.who + 'さん', personId: p ? p.id : '', good: x.good, reaction: x.reaction, next: x.next };
+        return ask('saveApo', body).then(function () {
+          if (!also || !also.checked) return { text: (x.match ? 'アポを「実施」にしました' : 'アポ帳に入れました') + '（直すときは、次は誰にで）', undo: undoOf(id) };
+          var eid = newId();
+          return ask('createEvent', { by: 'ai', id: eid, kind: 'fixed', title: 'アポ（' + x.who + 'さん）', date: x.date, time: x.time, minutes: x.minutes, comment: '', location: '', category: '', matrix: '' }).then(function (r) {
+            return { text: 'アポ帳と手帳に入れました', undo: function () { return ask('deleteEvent', { by: 'ai', kind: 'fixed', id: eid, etag: r.event.etag }).then(undoOf(id)); } };
+          }, function (e) { return { text: 'アポ帳に入れました。手帳には入れられませんでした：' + explain(e), undo: undoOf(id) }; });
+        });
+      });
+      c.buttons(x.date ? 'いいよ' : '');
+      if (!x.date) c.state().textContent = '日付がわからないので、次は誰にで入れてください';
+    } else if (x.type === 'meeting') {
+      line('💼 ' + x.title, 'h-title'); line(dayTime(x.date, x.time, x.minutes));
+      line(['事業の予定', x.kind, x.format, x.place].filter(String).join('・'), 'note'); if (x.content) line(x.content, 'note'); x.notes.forEach(function (n) { line(n, 'note'); });
+      c.setRun(function () {
+        return ask('addMeeting', { by: 'ai', id: id, title: x.title, kind: x.kind, date: x.date, time: x.time, minutes: x.minutes, format: x.format, place: x.place, content: x.content })
+          .then(function (r) { return { text: '事業の予定に入れました' + (r.note ? '。' + r.note : '（カレンダーにも入りました）'), undo: undoOf(id) }; });
+      });
+      c.buttons(x.date && x.time ? 'いいよ' : '');
+      if (!(x.date && x.time)) c.state().textContent = '日付と時刻がわからないので、次は誰にで入れてください';
+    }
   }
 
   /* ---------- 役立ち記録（事実の一覧だけ。件数や点数は出さない） ---------- */

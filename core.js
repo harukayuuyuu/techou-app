@@ -191,5 +191,62 @@ var Core = (function () {
     return best;
   }
 
-  return { fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  // 月を n だけ動かす。その日がない月では、月の最後の日にする
+  function addMonths(date, n) {
+    var y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7)) - 1 + n, end = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(Number(date.slice(8)), end))).toISOString().slice(0, 10);
+  }
+
+  // GAS の返事（日曜から始まる4〜6週）から、月の画面に要るものを作る。出すのは固定の予定だけ
+  //   min＝名前を出す長さ（分）。終日・⭐・「月に出す」は短くても出す
+  //   weeks[].days[]：lines＝くり返しの予定（細い線）、more＝名前も線も出していない数、room＝いちばん長い空き（分）
+  //   weeks[].bars[]：from・to＝何列目から何列目まで、lane＝上から何段目、before・after＝前後の週に続くか
+  var LANES = 3;
+  function monthModel(r, set, min, now) {
+    var end = addDays(r.date, r.days), times = {}, list = [], weeks = [];
+    (r.fixed || []).forEach(function (ev) { if (ev.series) times[ev.series] = (times[ev.series] || 0) + 1; });
+    (r.fixed || []).forEach(function (ev) {
+      if (ev.free) return;
+      var len = ev.allDay ? DAY : (Date.parse(ev.end) - Date.parse(ev.start)) / 60000, from = ev.allDay ? ev.start : local(ev.start).date;
+      // 夜をまたぐだけの予定（24時間より短い）は、始まりの日だけに出す
+      var to = ev.allDay ? addDays(ev.end, -1) : len < DAY ? from : local(new Date(Date.parse(ev.end) - 60000).toISOString()).date;
+      if (to < r.date || from >= end) return;
+      var how = ev.month === 'on' ? 'name' : ev.series && times[ev.series] >= 3 ? 'line' : ev.allDay || Number(ev.mark.matrix) === 2 || len >= min ? 'name' : 'more';
+      list.push({ ev: ev, from: from, to: to, how: how });
+    });
+    list.sort(function (a, b) {
+      var x = a.to > a.from, y = b.to > b.from;
+      return (y - x) || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (b.ev.allDay - a.ev.allDay) || (Date.parse(a.ev.start) - Date.parse(b.ev.start));
+    });
+    for (var w = 0; w < r.days / 7; w++) {
+      var week = { days: [], bars: [] }, sun = addDays(r.date, w * 7), used = [];
+      for (var i = 0; i < 7; i++) {
+        var d = addDays(sun, i), m = dayModel(r, d, set), room = 0;
+        if (d >= now.date && !m.allday.some(function (x) { return x.ev.away === 'on'; })) m.gaps.forEach(function (g) {
+          room = Math.max(room, g.end - (d === now.date ? Math.max(g.start, Math.ceil(now.minute / STEP) * STEP) : g.start));
+        });
+        week.days.push({ date: d, inMonth: d.slice(0, 7) === r.month, lines: [], more: 0, room: room, names: [],
+          note: m.allday.filter(function (x) { return x.kind === 'other' && /祝日|holiday/i.test(x.ev.calendar || ''); }).map(function (x) { return x.ev.title; }).join('・') });
+        used.push([]);
+      }
+      list.forEach(function (x) {
+        var a = Math.round((Date.parse(x.from) - Date.parse(sun)) / 86400000), b = Math.round((Date.parse(x.to) - Date.parse(sun)) / 86400000), k, lane = 0;
+        if (b < 0 || a > 6) return;
+        var before = a < 0, after = b > 6; a = Math.max(0, a); b = Math.min(6, b);
+        if (x.how === 'name') {
+          for (; lane < LANES; lane++) { for (k = a; k <= b && !used[k][lane]; k++); if (k > b) break; }
+          if (lane < LANES) week.bars.push({ ev: x.ev, from: a, to: b, lane: lane, before: before, after: after });
+        }
+        for (k = a; k <= b; k++) {
+          if (x.how === 'line') week.days[k].lines.push(x.ev);
+          else if (x.how === 'name' && lane < LANES) { used[k][lane] = true; week.days[k].names.push(x.ev.title); }
+          else week.days[k].more++;
+        }
+      });
+      weeks.push(week);
+    }
+    return weeks;
+  }
+
+  return { monthModel: monthModel, addMonths: addMonths, fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

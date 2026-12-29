@@ -30,31 +30,34 @@
 
   function ready() { return window.TECHOU_TRANSPORT || (load(KEY_URL) && load(KEY_TOKEN)); }
 
-  var week = load('techou.view') === 'week';
+  var view = load('techou.view'), week = view === 'week', month = view === 'month';
   var prefs = null;                          // 種類と色・時間帯（GAS から届く）
 
-  function keyNow() { return week ? 'w' + Core.weekStart(date) : date; }
+  function keyNow() { return week ? 'w' + Core.weekStart(date) : month ? 'm' + date.slice(0, 7) : date; }
 
   function refresh() {
     var from = week ? Core.weekStart(date) : date, key = keyNow();
-    $('label').textContent = week ? Core.dateLabel(from).replace(/（.*/, '') + '〜' + Core.dateLabel(Core.addDays(from, 6)).replace(/（.*/, '') : Core.dateLabel(date);
+    $('label').textContent = week ? Core.dateLabel(from).replace(/（.*/, '') + '〜' + Core.dateLabel(Core.addDays(from, 6)).replace(/（.*/, '') : month ? Number(date.slice(0, 4)) + '年' + Number(date.slice(5, 7)) + '月' : Core.dateLabel(date);
     $('date').value = date;
-    $('toDay').setAttribute('aria-pressed', String(!week)); $('toWeek').setAttribute('aria-pressed', String(week));
-    $('prev').setAttribute('aria-label', week ? '前の週' : '前の日'); $('next').setAttribute('aria-label', week ? '次の週' : '次の日');
+    $('toDay').setAttribute('aria-pressed', String(!week && !month)); $('toWeek').setAttribute('aria-pressed', String(week)); $('toMonth').setAttribute('aria-pressed', String(month));
+    if (month) $('toMonth').hidden = false;
+    $('mMin').hidden = !month; $('summary').hidden = month; document.body.classList.toggle('on-month', month);
+    $('prev').setAttribute('aria-label', week ? '前の週' : month ? '前の月' : '前の日'); $('next').setAttribute('aria-label', week ? '次の週' : month ? '次の月' : '次の日');
     $('message').textContent = '';
     if (shown !== key) clear();              // 別の日の予定を残さない
-    $('free').hidden = !prefs;
+    $('free').hidden = !prefs || month;
     if (!ready()) { $('summary').textContent = ''; openSettings(true); return; }
     var mine = ++request;
     $('day').classList.add('loading');
     $('summary').textContent = '読み込み中…';
-    ask(week ? 'getWeek' : 'getDay', { date: from }).then(function (r) {
+    ask(week ? 'getWeek' : month ? 'getMonth' : 'getDay', { date: from }).then(function (r) {
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
       if (!(r.api >= 9)) throw new Error(OLD_GAS);
       var fresh = !prefs;
-      loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = false;
+      loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = month;
       helperOn(r.helper);
-      render(r); shown = key;
+      if (month) renderMonth(r); else render(r);
+      shown = key;
       if (!known) {                          // タスクのアイコンから開いて、はじめて返事が届いたとき
         known = true;
         if (r.tasks) $('tMsg').textContent = held;
@@ -72,7 +75,7 @@
     });
   }
 
-  function clear() { shown = null; $('heads').textContent = ''; $('timeline').textContent = ''; $('timeline').style.height = ''; }
+  function clear() { shown = null; $('heads').textContent = ''; $('timeline').textContent = ''; $('timeline').style.height = ''; monthData = null; $('month').textContent = ''; $('mDay').hidden = true; }
 
   /* ---------- 表示 ---------- */
   var MATRIX = ['未分類', '① 緊急で重要', '② 緊急ではないが重要 ⭐', '③ 緊急だが重要ではない', '④ どちらでもない'];
@@ -141,7 +144,7 @@
         el('wd', Core.dateLabel(m.date).slice(-2, -1), b);
         el('sum', String(Math.round(m.total / 15) / 4) + 'h', b);
         b.setAttribute('aria-label', Core.dateLabel(m.date) + ' 空き ' + Core.duration(m.total) + '。この日を開く');
-        press(b, function () { setView(false, m.date); });
+        press(b, function () { setView('day', m.date); });
       }
       m.allday.forEach(function (x) {
         var pale = x.kind === 'other' || !!x.ev.free, no = pale ? 0 : Number(x.ev.mark.matrix) || 0;
@@ -164,6 +167,72 @@
     drawNow();
     var now = line.querySelector('.now');
     if (now && !small && !scrolled) { scrolled = true; window.scrollTo(0, now.getBoundingClientRect().top + window.scrollY - window.innerHeight / 3); }
+  }
+
+  /* ---------- 月の画面（見るだけ。出すのは固定の予定） ---------- */
+  var monthData = null;
+  [[120, '2時間以上'], [60, '1時間以上'], [180, '3時間以上'], [240, '4時間以上'], [0, 'すべて']].forEach(function (x) { option($('mMin'), x[0], x[1]); });
+  $('mMin').value = load('techou.monthMin') || 120; if ($('mMin').selectedIndex < 0) $('mMin').value = 120;
+  $('mMin').onchange = function () { keep('techou.monthMin', this.value); if (monthData) drawMonth(); };
+
+  function renderMonth(r) {
+    clear(); document.body.classList.remove('week'); monthData = r;
+    $('heads').hidden = true; $('summary').textContent = '';
+    $('message').textContent = (r.warnings || []).join('\n');
+    drawMonth();
+  }
+  function drawMonth() {
+    var box = $('month'), today = Core.now(), weeks = Core.monthModel(monthData, prefs, Number($('mMin').value), today);
+    box.textContent = '';
+    var names = el('m-wds', '', box); names.setAttribute('aria-hidden', 'true');
+    WD.forEach(function (w) { el('', w, names); });
+    weeks.forEach(function (week) {
+      var row = el('m-week', '', box);
+      week.days.forEach(function (d, i) {
+        var cell = el('m-cell' + (d.inMonth ? '' : ' out') + (d.date === today.date ? ' is-today' : '') + (d.date === date ? ' is-on' : ''), '', row);
+        cell.style.gridColumn = i + 1;
+        var top = el('m-top', '', cell); el('m-num', String(Number(d.date.slice(8))), top); if (d.note) el('m-note', d.note, top);
+        var lines = el('m-lines', '', cell); d.lines.forEach(function (ev) { paint(el('m-line', '', lines), ev); });
+        var foot = el('m-foot', '', cell); el('m-more', d.more ? '+' + d.more : '', foot);
+        if (d.room >= 180) el('m-room' + (d.room >= 480 ? ' big' : ''), '空' + Math.floor(d.room / 60) + 'h', foot);
+        cell.setAttribute('aria-label', Core.dateLabel(d.date) + (d.note ? '、' + d.note : '') + (d.names.length ? '、' + d.names.join('、') : '') + (d.lines.length ? '、毎週などの予定' + d.lines.length + '件' : '') + (d.more ? '、ほか' + d.more + '件' : '') + (d.room >= 180 ? '、続けて' + Math.floor(d.room / 60) + '時間の空き' : ''));
+        cell.setAttribute('aria-pressed', String(d.date === date));
+        press(cell, function () { pickDay(d.date); });
+      });
+      week.bars.forEach(function (b) {
+        var n = el('m-bar' + (b.before ? ' before' : '') + (b.after ? ' after' : ''), b.ev.title, row), mark = Number(b.ev.mark.matrix) || 0;
+        n.style.gridColumn = (b.from + 1) + ' / ' + (b.to + 2); n.style.gridRow = b.lane + 2; n.setAttribute('aria-hidden', 'true');
+        paint(n, b.ev); star(n, mark);
+      });
+    });
+    drawDay();
+  }
+  // 1回押すと下に一覧。同じ日をもう一度押すと、日の画面へ移る
+  function pickDay(d) {
+    if (placing || (d === date && !$('mDay').hidden)) { setView('day', d); return; }
+    if (d.slice(0, 7) !== date.slice(0, 7)) { go(d); return; }   // 薄い色の日は、その月へ移る
+    date = d; $('date').value = d; drawMonth();
+    var on = $('month').querySelector('.is-on'); if (on) on.focus({ preventScroll: true });
+    $('mDay').children[2 in $('mDay').children ? 2 : 1].scrollIntoView({ block: 'nearest' });   // 一覧の1件目が見えるところまで。押した日はなるべく残す
+  }
+  function drawDay() {
+    var box = $('mDay'), m = Core.dayModel(monthData, date, prefs);
+    box.textContent = ''; box.hidden = false;
+    var head = document.createElement('h2'); head.textContent = Core.dateLabel(date); box.appendChild(head);
+    var row = el('row', '', box);
+    [['＋ この日に入れる', 'main', function () { edit(null, 'fixed', 9 * 60, 60, date); }], ['日の画面で見る', 'text', function () { setView('day', date); }]].forEach(function (x) {
+      var b = document.createElement('button'); b.textContent = x[0]; b.className = x[1]; b.onclick = x[2]; row.appendChild(b);
+    });
+    var list = m.allday.concat(m.main.concat(m.side).sort(function (a, b) { return a.real.start - b.real.start || a.real.end - b.real.end; }));
+    list.forEach(function (x) {
+      var pale = x.kind === 'other' || !!x.ev.free, text = x.real ? when(x.ev) : allDayText(x.ev);
+      var n = el('m-item', '', box), dot = el('m-dot ' + (pale ? 'other' : x.kind), '', n), body = el('', '', n);
+      if (!pale) paint(dot, x.ev);
+      el('hwhen', text, body); var name = el('hname', (x.kind === 'fixed' && !pale ? '🔒' : '') + (x.ev.think === 'on' ? '🌿 ' : '') + x.ev.title, body);
+      if (!pale) star(name, Number(x.ev.mark.matrix) || 0);
+      press(n, function () { detail(x.ev, x.kind, text, x.clash); });
+    });
+    if (!list.length) el('note', '予定はありません', box);
   }
 
   // 1日分の列（1日の画面でも週の画面でも同じもの）
@@ -369,9 +438,10 @@
       if (kind === 'fixed' && ev.buffer === 'on' && !ev.free) lines.push('前後に移動・準備時間を' + prefs.buffer + '分ずつ');
       lines.push(remindText(ev));
     }
-    if (kind === 'block' && !ev.locked && !week && !ev.allDay) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
+    if (kind === 'block' && !ev.locked && !week && !month && !ev.allDay) lines.push('スマホは長押し、PC はマウスで、上下に動かせます');
     if (ev.location && !Core.mainLink(ev.location)) lines.push('場所：' + ev.location);
     if (ev.allDay && ev.away === 'on') lines.push('この日は「空きを送る」の文章に入れません');
+    if (kind === 'fixed' && ev.month === 'on') lines.push('📅 月の画面に、いつも名前を出します');
     if (ev.repeat && !ev.locked && kind !== 'other') lines.push('', '🔁 繰り返しの予定です。直す・消すのは、この日の分だけです。ほかの日は変わりません');
     if (ev.taskId) lines.push('☑ タスクから置いた予定です。完了は「タスク」の画面で付けます');
     if (ev.biz) lines.push('', '「次は、誰に届ける？」から入った予定です。名前・日時・出欠は、あちらのアプリで直してください' + (prefs.bizUrl ? '' : '（⚙ に URL を入れると、ここから開けます）'));
@@ -522,6 +592,7 @@
     $('eRemindBox').hidden = !(fixed && !mine && !turn);
     $('eRemindText').textContent = (all ? '通知を前日の20:00にする。' : '通知を3つにする（24時間前・1時間前・15分前）。') + '今の通知と入れ替わります';
     $('eBufferBox').hidden = !fixed || all;
+    $('eMonthBox').hidden = !fixed || !(helper && helper.month);
     $('eNote').textContent = !fixed ? (turn ? '動かせる予定に変えると、通知はなくなります。' : '動かせる予定には通知を付けません。') :
       !(mine || turn) ? '' : all ? '通知が1つ付きます（前日の20:00）。' : '通知が3つ付きます（24時間前・1時間前・15分前）。';
   }
@@ -537,7 +608,7 @@
     var len = src && !all ? (Date.parse(src.end) - Date.parse(src.start)) / 60000 : src ? 30 : minutes;
     if (copy) { at.minute = Math.floor(at.minute / 15) * 15; len = Math.max(15, Math.min(1440, Math.ceil(len / 15) * 15)); }
     var endDate = all ? Core.addDays(src.end, -1) : at.date, buffer = src ? src.buffer : 'on', comment = (src && src.comment) || '';
-    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, location: ev.location || '', category: mark.category, matrix: mark.matrix, buffer: buffer, away: ev.away, think: ev.think, people: ev.people } };
+    draft = { ev: ev, kind: kind, id: ev ? ev.id : newId(), was: ev && { title: ev.title, date: at.date, endDate: endDate, start: at.minute, len: len, comment: comment, location: ev.location || '', category: mark.category, matrix: mark.matrix, buffer: buffer, away: ev.away, think: ev.think, people: ev.people, month: ev.month } };
     var repeat = !!ev && ev.repeat;
     $('eHead').textContent = copy ? '予定を複製' : repeat ? 'この日だけ直す' : ev ? '予定を直す' : '予定を追加';
     var biz = !!ev && !!ev.biz;              // 事業の予定は、①〜④と準備時間だけを変える
@@ -551,7 +622,7 @@
     $('eCat').value = mark.category || '';
     $('eMatrix').textContent = ''; MATRIX.forEach(function (t, i) { option($('eMatrix'), i || '', t); });
     $('eMatrix').value = mark.matrix || '';
-    $('eBuffer').checked = buffer === 'on'; $('eAway').checked = !!src && src.away === 'on';
+    $('eBuffer').checked = buffer === 'on'; $('eAway').checked = !!src && src.away === 'on'; $('eMonth').checked = !!src && src.month === 'on';
     $('eThink').checked = !!src && src.think === 'on'; $('eThinkBox').hidden = $('ePeopleBox').hidden = !(helper && helper.night);
     $('ePeople').textContent = ''; [['', '自動（名前の言葉から）'], ['on', '人と関わる'], ['off', '関わらない']].forEach(function (x) { option($('ePeople'), x[0], x[1]); }); $('ePeople').value = (src && src.people) || '';
     $('eBufferText').textContent = '前後に移動・準備時間を' + prefs.buffer + '分ずつ取る';
@@ -582,6 +653,7 @@
     var body = { kind: was ? draft.kind : kindNow(), id: draft.id };
     var extra = { location: $('ePlace').value.trim(), category: $('eCat').value, matrix: $('eMatrix').value, buffer: kindNow() === 'fixed' && !all && $('eBuffer').checked ? 'on' : 'off', away: all && $('eAway').checked ? 'on' : 'off' };
     if (helper && helper.night) { extra.think = !all && $('eThink').checked ? 'on' : 'off'; extra.people = $('ePeople').value; }
+    if (helper && helper.month) extra.month = kindNow() === 'fixed' && $('eMonth').checked ? 'on' : 'off';
     Object.keys(extra).forEach(function (k) { if (!was || extra[k] !== was[k]) body[k] = extra[k]; });
     if (was && kindNow() !== draft.kind) body.toKind = kindNow();
     if (was) {                               // 変えた項目だけを送る
@@ -949,7 +1021,7 @@
    * 消す操作は出さない。対象の予定を開くだけで、消すのは本人が行う */
   var helper = null;
   function helperOn(h) {
-    helper = h || null;
+    helper = h || null; $('toMonth').hidden = !(helper && helper.month) && !month;
     $('helperBar').hidden = !helper; $('tHelper').hidden = !helper; $('toNight').hidden = !(helper && helper.night);
     if (helper && helper.night) adviseThink();
     if (helper && /[?&]open=thanks\b/.test(location.search) && !openedOnce) { openedOnce = true; openThanks(); }
@@ -1372,7 +1444,7 @@
       var b = el('hit', '', $('fList'));
       el('hwhen', (year === Core.now().date.slice(0, 4) ? '' : year + '年') + Core.dateLabel(at.date) + ' ' + (x.allDay ? '終日' : Core.hm(at.minute)), b);
       el('hname', (x.kind === 'fixed' ? '🔒' : '') + (x.repeat ? '🔁' : '') + x.title, b);
-      press(b, function () { $('finder').close(); setView(false, at.date); });
+      press(b, function () { $('finder').close(); setView('day', at.date); });
     });
   }
 
@@ -1422,11 +1494,12 @@
 
   /* ---------- 操作 ---------- */
   function go(d) { date = d; refresh(); }
-  function setView(w, d) { week = w; keep('techou.view', w ? 'week' : 'day'); scrolled = false; window.scrollTo(0, 0); go(d || date); }
-  $('toDay').onclick = function () { if (week) setView(false); };
-  $('toWeek').onclick = function () { if (!week) setView(true); };
-  $('prev').onclick = function () { go(Core.addDays(date, week ? -7 : -1)); };
-  $('next').onclick = function () { go(Core.addDays(date, week ? 7 : 1)); };
+  function setView(v, d) { view = v; week = v === 'week'; month = v === 'month'; keep('techou.view', v); scrolled = false; window.scrollTo(0, 0); go(d || date); }
+  $('toDay').onclick = function () { if (week || month) setView('day'); };
+  $('toWeek').onclick = function () { if (!week) setView('week'); };
+  $('toMonth').onclick = function () { if (!month) setView('month'); };
+  $('prev').onclick = function () { go(month ? Core.addMonths(date, -1) : Core.addDays(date, week ? -7 : -1)); };
+  $('next').onclick = function () { go(month ? Core.addMonths(date, 1) : Core.addDays(date, week ? 7 : 1)); };
   $('today').onclick = function () { scrolled = false; go(Core.now().date); };
   $('reload').onclick = function () { refresh(); if (document.body.classList.contains('both')) updateTasks(); };
   $('date').onchange = function () { if (this.value) go(this.value); else this.value = date; };

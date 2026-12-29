@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="d64e99874990">
+<meta name="app-version" content="8a45f26e9206">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="techou.css?v=d64e99874990">
+<link rel="stylesheet" href="techou.css?v=8a45f26e9206">
 </head>
 <body>
 <header>
@@ -24,9 +24,10 @@
   </div>
   <div class="bar second">
     <div class="switch" role="group" aria-label="表示の切り替え">
-      <button id="toDay" aria-pressed="true">日</button><button id="toWeek" aria-pressed="false">週</button>
+      <button id="toDay" aria-pressed="true">日</button><button id="toWeek" aria-pressed="false">週</button><button id="toMonth" aria-pressed="false" hidden>月</button>
     </div>
     <p id="summary" class="summary" role="status"></p>
+    <select id="mMin" class="m-min" aria-label="月の画面に名前を出す予定の長さ" hidden></select>
     <button id="free" class="text" hidden>空きを送る</button>
     <button id="today" class="text">今日</button>
   </div>
@@ -87,6 +88,8 @@
   <div id="message" class="error" role="alert"></div>
   <div id="heads" class="heads"></div>
   <div id="timeline" class="timeline"></div>
+  <div id="month" class="month"></div>
+  <section id="mDay" class="m-day" aria-live="polite" hidden></section>
 </main>
 
 <section id="tasks" class="t-page" aria-labelledby="tHead" hidden>
@@ -174,6 +177,7 @@
     <label>場所・リンク（通知から開けます）<input id="ePlace" type="text" maxlength="1000" autocomplete="off" placeholder="住所・店の名前・Zoom のリンク"></label>
     <p class="note">コメントにリンクを貼ると、ここにも自動で入ります。</p>
     <p id="eCommentNote" class="note" hidden>文字の飾りやリンクが入っているので、コメントは Google カレンダーで直してください。</p>
+    <label id="eMonthBox" class="check"><input id="eMonth" type="checkbox"> 月の画面に、いつも名前を出す（短い予定でも）</label>
     <label id="eBufferBox" class="check keep"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
     <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> <span id="eRemindText"></span></label>
     <p id="eNote" class="note"></p>
@@ -321,7 +325,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=d64e99874990"></script>
-<script src="techou.js?v=d64e99874990"></script>
+<script src="core.js?v=8a45f26e9206"></script>
+<script src="techou.js?v=8a45f26e9206"></script>
 </body>
 </html>

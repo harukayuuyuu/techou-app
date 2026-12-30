@@ -1027,12 +1027,19 @@
     if (helper && /[?&]open=thanks\b/.test(location.search) && !openedOnce) { openedOnce = true; openThanks(); }
   }
   var openedOnce = false;                    // アイコンの長押し（ショートカット）から開いたとき、1回だけ
-  function openHelper() {
-    $('hPeopleNote').hidden = !(helper.people || helper.biz);
+  var pasting = false;                       // 相談の答えを貼るとき。提案はすべて「いいよ」を待つ
+  function openHelper(paste) {
+    paste = paste === true;
+    if (paste !== pasting) { $('hText').value = ''; $('hList').textContent = ''; }
+    pasting = paste; $('hHead').textContent = paste ? '相談の答えを手帳に入れる' : '予定・タスクを入れる';
+    $('hPasteNote').hidden = !paste; $('hTalkNote').hidden = paste; $('hMic').hidden = paste || !Speech;
+    $('hText').placeholder = paste ? 'ここに貼り付け' : '例：明日の10時から30分、打ち合わせ'; $('hText').setAttribute('aria-label', paste ? '相談の答え' : '話す内容');
+    if (paste) $('hText').removeAttribute('maxlength'); else $('hText').maxLength = 1000;
+    $('hPeopleNote').hidden = paste || !(helper.people || helper.biz);
     $('hMsg').textContent = helper.ai ? '' : 'AI には、まだつないでいません。つなぐと、ここで話した内容を整理できます。';
     $('hSend').disabled = !helper.ai; $('helper').showModal(); $('hText').focus();
   }
-  $('toHelper').onclick = $('tHelper').onclick = openHelper;
+  $('tHelper').onclick = function () { openHelper(); };
   $('hClose').onclick = function () { $('helper').close(); };
   $('helper').addEventListener('close', function () { hush(); });
   $('hForm').onsubmit = function (e) {
@@ -1042,9 +1049,18 @@
     if (!text) { $('hText').focus(); return; }
     var spoken = byVoice; hush(); byVoice = false;
     if (helper.night && TIRED.test(text)) { $('hList').textContent = ''; $('hText').value = ''; moodCard(); if (spoken) listenYes(); return; }   // 調子の言葉は、AI に送らない
+    var rest = [];
+    if (pasting) {
+      var lines = Core.answerLines(text);
+      if (lines && !lines.length) { $('hMsg').textContent = '「手帳に入れるもの」の下に、何も書かれていません'; return; }
+      if (lines) { rest = lines.slice(5); text = lines.slice(0, 5).map(function (l) { return '・' + l; }).join('\n'); }   // 1回に読み取れるのは5つまで。残りは欄に残す
+      if (text.length > 1000) { $('hMsg').textContent = '長すぎます。入れたいところだけを、1,000文字までで貼ってください'; return; }
+    }
     working($('helper'), true); $('hMsg').textContent = ''; $('hList').textContent = ''; el('note', '整理しています…', $('hList'));
     ask('propose', { text: text }).then(function (r) {
-      working($('helper'), false); $('hList').textContent = ''; $('hText').value = '';
+      working($('helper'), false); $('hList').textContent = ''; $('hText').value = rest.length ? '手帳に入れるもの\n' + rest.join('\n') : '';
+      if (rest.length) el('note', '5つずつ読み取ります。残りの' + rest.length + 'つは、上の欄に残してあります。下の提案に答えてから、もう一度「整理する」を押してください', $('hList'));
+      if (pasting) r.items.forEach(function (x) { x.auto = false; });
       r.items.reduce(function (wait, x) { var c = card(x); return x.auto ? wait.then(c.go) : wait; }, Promise.resolve()).then(function () { if (spoken) listenYes(); });   // 自動の分は、順番に入れる
     }, function (err) { working($('helper'), false); $('hList').textContent = ''; $('hMsg').textContent = explain(err); });
   };
@@ -1320,6 +1336,60 @@
       .then(function () { working($('thanks'), false); $('wNext').disabled = range().to >= Core.now().date; });
   };
 
+  /* ---------- 秘書に相談：入口は1つ。中で「相談・入れる・振り返る」に分ける 2026-12-30 ---------- */
+  $('toDesk').onclick = function () {
+    var n = Core.now().minute, late = helper.night && (n >= 17 * 60 || n < 240);   // 夕方からは、振り返りをいちばん上に
+    $('kList').insertBefore(late ? $('toNight') : $('toConsult'), $('kList').firstChild);
+    if (!late) $('kList').appendChild($('toNight'));
+    $('desk').showModal();
+  };
+  $('kClose').onclick = function () { $('desk').close(); };
+  $('toHelper').onclick = function () { $('desk').close(); openHelper(); };
+  $('toAnswer').onclick = function () { $('desk').close(); openHelper(true); };
+
+  // 今日の流れを相談する。予定は読むだけ。文章はコピーして本人が貼る（URL には何も入れない）
+  var consultTurn = 0;
+  $('toConsult').onclick = function () {
+    var now = Core.now(), mine = ++consultTurn, next = Core.addDays(now.date, 1);
+    $('desk').close(); $('cBody').hidden = true; $('cStop').hidden = false; $('cText').value = $('cDone').textContent = ''; $('cOpen').hidden = true;
+    $('cMsg').textContent = '予定を読んでいます…'; $('consult').showModal();
+    Promise.all([ask('getDay', { date: now.date }), ask('getDay', { date: next })]).then(function (r) {
+      if (mine !== consultTurn) return;
+      var days = [Core.consultDay(r[0], now.date, r[0].settings, now), Core.consultDay(r[1], next, r[1].settings, now)];
+      $('cMsg').textContent = ''; $('cStop').hidden = true; $('cBody').hidden = false; $('cText').value = Core.consultText(days, now);
+      $('cList').textContent = '';
+      days.forEach(function (d, i) {
+        el('c-day', (i ? '明日 ' : '今日 ') + Core.dateLabel(d.date), $('cList'));
+        if (!d.items.length) el('note', '予定はありません', $('cList'));
+        d.items.forEach(consultRow);
+      });
+      $('consult').scrollTop = 0;
+    }).catch(function (e) { if (mine === consultTurn) $('cMsg').textContent = '予定を読めませんでした：' + explain(e); });
+  };
+  function consultRow(x) {
+    var row = el('c-row', '', $('cList')), name = el('c-name', '', row);
+    function draw() { name.textContent = x.time + ' ' + (x.hide ? '予定あり' : x.title) + (x.fixed ? ' 🔒' : ''); row.classList.toggle('is-hidden', !!x.hide); b.textContent = x.hide ? '戻す' : '名前を消す'; b.setAttribute('aria-label', x.time + ' ' + x.title + '：' + b.textContent); }
+    var b = button('', 'text', function () {
+      // 本人が直した文章を消さないように、その予定の行だけを書きかえる
+      var lines = $('cText').value.split('\n'), at = lines.indexOf(Core.consultLine(x, x.hide));
+      if (at < 0) { $('cMsg').textContent = '文章を直してあるので、この予定は下の「渡す文章」の中で直してください'; $('cText').focus(); return; }
+      $('cMsg').textContent = ''; x.hide = !x.hide; lines[at] = Core.consultLine(x, x.hide); $('cText').value = lines.join('\n'); changed(); draw();
+    }, row);
+    draw();
+  }
+  function changed() { $('cDone').textContent = ''; $('cOpen').hidden = true; }   // 直したあとは、もう一度コピーしてもらう
+  $('cText').addEventListener('input', changed);
+  $('cCopy').onclick = function () {
+    function done() { $('cMsg').textContent = ''; $('cDone').textContent = 'コピーしました。Claude の画面で長押し（パソコンは Ctrl＋V）して貼り付け、送ってください。'; $('cOpen').hidden = false; $('cOpen').click(); }
+    function byHand() {
+      $('cText').focus(); $('cText').select();
+      if (document.execCommand('copy')) done(); else { $('cMsg').textContent = 'コピーできませんでした。文章を長押しして選び、コピーしてから「Claude を開く」を押してください'; $('cOpen').hidden = false; }
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText($('cText').value).then(done, byHand); else byHand();
+  };
+  $('cClose').onclick = $('cStop').onclick = function () { $('consult').close(); };
+  $('consult').addEventListener('close', function () { consultTurn++; $('cText').value = $('cList').textContent = ''; });
+
   /* ---------- 夜の振り返り（点数・件数・連続記録は出さない。AI には送らない） ---------- */
   var MOOD = [['good', '元気'], ['normal', 'ふつう'], ['tired', '疲れた']], THOUGHT = [['yes', 'はい'], ['no', 'いいえ']], night = null, nightTurn = 0, picked = null;
   function nightDay() { var n = Core.now(); return n.minute < 240 ? Core.addDays(n.date, -1) : n.date; }   // 朝4時までは、前の日の分
@@ -1333,6 +1403,7 @@
   choices($('nMood'), 'mood', MOOD); choices($('nThought'), 'thought', THOUGHT);
   function mark(box, value) { box.querySelectorAll('input').forEach(function (r) { r.checked = r.value === value; }); }
   $('toNight').onclick = function () {
+    $('desk').close();
     var day = nightDay(); night = null; $('nDay').textContent = Core.dateLabel(day) + '。1分で終わります。押すとすぐに残ります。';
     $('nMsg').textContent = $('nSaved').textContent = $('nList').textContent = ''; $('nBody').hidden = true; $('nForm').hidden = true; $('nPast').hidden = false;
     $('night').showModal(); $('night').scrollTop = 0; loadNight(day);

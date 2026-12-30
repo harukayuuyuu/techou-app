@@ -248,5 +248,50 @@ var Core = (function () {
     return weeks;
   }
 
-  return { monthModel: monthModel, addMonths: addMonths, fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  /* ---------- 秘書（Claude）に相談するときに渡す文章 ----------
+   * 渡すのは、時刻・予定の名前・動かせない印・空き時間だけ。メモ、場所、共有カレンダーの予定、辞退した予定は入れない */
+  function consultDay(r, date, set, now) {
+    var m = dayModel(r, date, set), items = [];
+    function add(ev, kind, time) { items.push({ time: time, title: String(ev.title || '').replace(/\s+/g, ' ').trim() || '名前なし', fixed: kind === 'fixed' || !!ev.locked }); }
+    m.allday.forEach(function (x) { if (x.kind !== 'other' && !x.ev.free) add(x.ev, x.kind, '終日'); });
+    m.main.slice().sort(function (a, b) { return a.real.start - b.real.start || a.real.end - b.real.end; }).forEach(function (x) {
+      var before = Date.parse(x.ev.start) < dayStart(date), after = Date.parse(x.ev.end) > dayStart(date) + DAY * 60000;
+      add(x.ev, x.kind, (before ? '前の日から' : hm(x.real.start)) + '–' + (after ? '次の日まで' : hm(x.real.end)));
+    });
+    return { date: date, items: items, gaps: m.gaps.map(function (g) {
+      return { start: date === now.date ? Math.max(g.start, Math.ceil(now.minute / STEP) * STEP) : g.start, end: g.end };
+    }).filter(function (g) { return g.end - g.start >= STEP; }) };
+  }
+  function consultLine(x, hide) { return '・' + x.time + ' ' + (hide ? '予定あり' : x.title) + (x.fixed ? '【動かせない】' : ''); }
+  function consultText(days, now) {
+    var out = ['秘書として、今日の相談をお願いします。', '', '今は ' + dateLabel(now.date) + ' ' + hm(now.minute) + ' です。'];
+    days.forEach(function (d, i) {
+      var name = i ? '明日' : '今日';
+      out.push('', '■ ' + name + '（' + dateLabel(d.date).replace(/（(.)）/, '・$1') + '）の予定');
+      if (!d.items.length) out.push('予定はありません');
+      d.items.forEach(function (x) { out.push(consultLine(x, x.hide)); });
+      if (!i) out.push('', '■ 今日の空き時間（移動・準備の時間は引いてあります）', d.gaps.length ? d.gaps.map(function (g) { return '・' + hm(g.start) + '–' + hm(g.end) + '（' + duration(g.end - g.start) + '）'; }).join('\n') : '空きはありません');
+    });
+    out.push('', '■ お願い', '・今日の流れ、休む時間、次にやること1つを提案してください。',
+      '・人と会う予定が2日続くとき、または1日に3件以上あるときは、考える時間を多めにしてください。',
+      '・「予定あり」は、名前を伏せた予定です。中身は聞かないでください。',
+      '・相談が終わったら、最後に「手帳に入れるもの」という見出しを付けて、新しく入れると決まったことだけを、1行に1つ、5つまでで書いてください。日付、始まりの時刻、長さ、名前、動かせるかどうかを入れ、人の名前は書かないでください。');
+    return out.join('\n');
+  }
+  // 相談の答えから「手帳に入れるもの」のところだけを取り出す。見出しがなければ lines は null
+  function answerLines(text) {
+    var all = String(text || '').split(/\r?\n/), at = -1;
+    all.forEach(function (l, i) { if (/^[\s#*■【「『・-]*手帳に入れるもの[\s*】」』:：]*$/.test(l)) at = i; });
+    if (at < 0) return null;
+    var out = [];
+    for (var i = at + 1; i < all.length; i++) {
+      var l = all[i].trim();
+      if (/^(#|■|-{3,}|\*{3,})/.test(l)) break;
+      l = l.replace(/^([-*•・]|\d+[.)．、])\s*/, '').replace(/\*\*/g, '').trim();
+      if (l) out.push(l);
+    }
+    return out;
+  }
+
+  return { consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

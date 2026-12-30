@@ -324,3 +324,20 @@ main.loading .month { opacity: .45; }
 .m-item > div:last-child { min-width: 0; }
 .m-dot { flex: none; width: 10px; border: 1px solid #8b908c; border-radius: 3px; background: #eeefec; } .m-dot.other { border: 0; background: #ddd6c2; }
 .m-item .star { font-size: 16px; vertical-align: -1px; }
+
+/* 秘書に相談 */
+#desk, #consult { width: min(94vw, 480px); }
+.k-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.k-list button { text-align: left; white-space: normal; padding: 10px 14px; min-height: 60px; border: 1px solid #b9b5a8; border-radius: 10px; background: #fff; }
+.k-list button:hover { background: #efede3; } .k-list button:first-child { border: 2px solid var(--green); }
+.k-list b { display: block; font-size: 17px; } .k-list small { display: block; font-size: 13.5px; color: var(--soft); margin-top: 2px; }
+.c-warn { padding: 8px 10px; border-radius: 8px; background: #fdf3d8; font-size: 15px; }
+.c-day { font-weight: bold; margin-top: 10px; }
+.c-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.c-name { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; } .c-row button { flex: none; white-space: nowrap; }
+.c-row.is-hidden .c-name { color: var(--soft); }
+#consult label { display: block; margin-top: 14px; }
+#cText { display: block; width: 100%; font: inherit; font-size: 16px; padding: 9px; border: 1px solid #aaa; border-radius: 6px; background: #fff; color: inherit; }
+.c-done { font-weight: bold; color: #24563f; } .c-done:empty, #cMsg:empty { display: none; }
+.c-open { display: inline-flex; align-items: center; min-height: 44px; color: #1f5fa8; } .c-open[hidden] { display: none; }
+#consult .row { flex-wrap: wrap; }

@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="8a45f26e9206">
+<meta name="app-version" content="1753fc748eaf">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
-<link rel="stylesheet" href="techou.css?v=8a45f26e9206">
+<link rel="stylesheet" href="techou.css?v=1753fc748eaf">
 </head>
 <body data-start="tasks">
 <header>
@@ -33,7 +33,7 @@
     <button id="today" class="text">今日</button>
   </div>
   <div id="helperBar" class="helper-bar" hidden>
-    <button id="toThanks">🤝 役立ち記録</button><button id="toHelper">💬 秘書に話す</button><button id="toNight" hidden>🌙 振り返り</button>
+    <button id="toThanks">🤝 役立ち記録</button><button id="toDesk">☀️ 秘書に相談</button>
   </div>
   <div id="placing" class="placing" role="status" hidden>
     <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
@@ -95,7 +95,7 @@
 
 <section id="tasks" class="t-page" aria-labelledby="tHead" hidden>
   <div class="t-top">
-    <div class="t-head"><h2 id="tHead">タスク</h2><span id="tSaving" class="t-saving" role="status"></span><button id="tHelper" aria-label="秘書に話す" hidden>💬</button><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
+    <div class="t-head"><h2 id="tHead">タスク</h2><span id="tSaving" class="t-saving" role="status"></span><button id="tHelper" aria-label="予定・タスクを入れる" hidden>💬</button><button id="tReload" aria-label="タスクを読み直す">↻</button></div>
     <div id="tTabs" class="t-tabs" role="group" aria-label="タスクの段"></div>
     <form id="tAdd" class="t-add" hidden>
       <input id="tNew" type="text" maxlength="200" autocomplete="off" aria-label="新しいタスク">
@@ -220,11 +220,40 @@
   </form>
 </dialog>
 
+<dialog id="desk" aria-labelledby="kHead">
+  <h2 id="kHead">今日はどうしますか？</h2>
+  <div id="kList" class="k-list">
+    <button id="toConsult"><b>☀️ 今日の流れを相談する</b><small>予定をまとめて、秘書（Claude）に相談します</small></button>
+    <button id="toHelper"><b>🎤 予定・タスクを入れる</b><small>話した内容を、手帳に入れます</small></button>
+    <button id="toNight" hidden><b>🌙 1日を振り返る</b><small>1分で終わります。AI には送りません</small></button>
+  </div>
+  <div class="row"><button id="toAnswer" class="text">📋 相談の答えを手帳に入れる</button><button id="kClose" class="text">閉じる</button></div>
+</dialog>
+
+<dialog id="consult" aria-labelledby="cHead">
+  <h2 id="cHead">今日の流れを相談する</h2>
+  <p id="cMsg" class="error" role="alert"></p>
+  <div id="cBody" hidden>
+    <p class="c-warn">患者さん・職員・お客さまの名前など、個人がわかる予定は「名前を消す」を押してください。時刻だけが「予定あり」として残ります。</p>
+    <div id="cList"></div>
+    <label>渡す文章（直せます）<textarea id="cText" rows="9"></textarea></label>
+    <p class="note">メモ、場所、共有カレンダーの予定は入っていません。Claude の画面で貼り付けて、内容を見てから送ってください。</p>
+    <p id="cDone" class="c-done" role="status"></p>
+    <div class="row">
+      <button id="cCopy" class="main" type="button">コピーして開く</button>
+      <a id="cOpen" class="c-open" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" hidden>Claude を開く</a>
+      <button id="cClose" class="text" type="button">閉じる</button>
+    </div>
+  </div>
+  <button id="cStop" class="text" type="button">閉じる</button>
+</dialog>
+
 <dialog id="helper" aria-labelledby="hHead">
-  <h2 id="hHead">秘書に話す</h2>
+  <h2 id="hHead">予定・タスクを入れる</h2>
   <form id="hForm">
     <textarea id="hText" rows="3" maxlength="1000" aria-label="話す内容" placeholder="例：明日の10時から30分、打ち合わせ"></textarea>
-    <p class="note">「🎤 話す」か、キーボードのマイク（パソコンは Windows キー＋H）で話せます。声は、文字にするために Google などの音声入力へ送られます。職員は「受付さん」のように役割で呼び、名前は話さないでください。患者さんの情報や、職員の給与・評価・健康のことも話さないでください。</p>
+    <p id="hPasteNote" class="note" hidden>Claude の答えをコピーして、ここに貼ってください。長くても「手帳に入れるもの」のところだけを、手帳の AI（Gemini）に送ります。「いいよ」を押すまで、何も入りません。</p>
+    <p id="hTalkNote" class="note">「🎤 話す」か、キーボードのマイク（パソコンは Windows キー＋H）で話せます。声は、文字にするために Google などの音声入力へ送られます。職員は「受付さん」のように役割で呼び、名前は話さないでください。患者さんの情報や、職員の給与・評価・健康のことも話さないでください。</p>
     <p id="hPeopleNote" class="note" hidden>縁つむぎ・次は誰にの話もできます（「今日〇〇さんと会って…」「〇〇さんとのアポ、話が届いた」など）。登録してある人の名前は、記号に置きかえてから AI に送ります。まだ登録していない人の名前は、そのまま送られます。</p>
     <p id="hHear" class="h-hear" role="status"></p>
     <div class="row">
@@ -326,7 +355,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=8a45f26e9206"></script>
-<script src="techou.js?v=8a45f26e9206"></script>
+<script src="core.js?v=1753fc748eaf"></script>
+<script src="techou.js?v=1753fc748eaf"></script>
 </body>
 </html>

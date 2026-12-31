@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="1753fc748eaf">
+<meta name="app-version" content="29492b06b88b">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
-<link rel="stylesheet" href="techou.css?v=1753fc748eaf">
+<link rel="stylesheet" href="techou.css?v=29492b06b88b">
 </head>
 <body data-start="tasks">
 <header>
@@ -33,7 +33,7 @@
     <button id="today" class="text">今日</button>
   </div>
   <div id="helperBar" class="helper-bar" hidden>
-    <button id="toThanks">🤝 役立ち記録</button><button id="toDesk">☀️ 秘書に相談</button>
+    <button id="toThanks">🤝 役立ち記録</button><button id="toDesk">☀️ 秘書に相談</button><button id="toSugo" hidden>🎲 すごろく</button>
   </div>
   <div id="placing" class="placing" role="status" hidden>
     <span id="placingText"></span><button id="placingStop" class="text">やめる</button>
@@ -318,9 +318,23 @@
     <h3>今日の役立ち記録</h3>
     <div id="nThanks"></div>
   </div>
+  <button id="nSugo" class="main" type="button" hidden>🎲 すごろくへ</button>
   <button id="nPast" class="text" type="button">これまでを見る</button>
   <div id="nList"></div>
   <button id="nClose" class="text" type="button">閉じる</button>
+</dialog>
+
+<dialog id="moonAsk" aria-labelledby="mqHead">
+  <h2 id="mqHead"></h2>
+  <p id="mqText"></p>
+  <div class="row"><button id="mqGo" class="main" type="button">お月さまと話す</button><button id="mqNo" class="text" type="button">あとで</button></div>
+</dialog>
+
+<dialog id="restAsk" aria-labelledby="rqHead">
+  <h2 id="rqHead">すごろくのお休み</h2>
+  <p id="rqText"></p>
+  <p id="rqMsg" class="error" role="alert"></p>
+  <div class="row"><button id="rqYes" class="main" type="button">はい</button><button id="rqNo" class="text" type="button">いいえ</button></div>
 </dialog>
 
 <dialog id="finder" aria-labelledby="fHead">
@@ -355,7 +369,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=1753fc748eaf"></script>
-<script src="techou.js?v=1753fc748eaf"></script>
+<script src="core.js?v=29492b06b88b"></script>
+<script src="techou.js?v=29492b06b88b"></script>
 </body>
 </html>

@@ -341,3 +341,5 @@ main.loading .month { opacity: .45; }
 .c-done { font-weight: bold; color: #24563f; } .c-done:empty, #cMsg:empty { display: none; }
 .c-open { display: inline-flex; align-items: center; min-height: 44px; color: #1f5fa8; } .c-open[hidden] { display: none; }
 #consult .row { flex-wrap: wrap; }
+.m-moon { font-size: 11px; line-height: 15px; flex: none; }
+#nSugo { margin: 6px 8px 6px 0; }

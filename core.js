@@ -293,5 +293,55 @@ var Core = (function () {
     return out;
   }
 
-  return { consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  /* ---------- 新月と満月、すごろくの地図 2026-12-31 ----------
+   * 月の時刻は計算で出す（Meeus の式。誤差は1分ほど）。2027年分は国立天文台の暦要項と照らし合わせてある（自動テスト） */
+  function moonAt(k) {                       // k：整数＝新月、+0.5＝満月。日本時間の { date, minute }
+    var full = k % 1 !== 0, T = k / 1236.85, R = Math.PI / 180, E = 1 - 0.002516 * T - 0.0000074 * T * T;
+    var M = (2.5534 + 29.1053567 * k - 0.0000014 * T * T) * R, N = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * R;
+    var F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * R, O = (124.7746 - 1.56375588 * k + 0.0020672 * T * T) * R, s = Math.sin;
+    var d = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T;
+    d += (full ? -0.40614 : -0.4072) * s(N) + (full ? 0.17302 : 0.17241) * E * s(M) + (full ? 0.01614 : 0.01608) * s(2 * N) + (full ? 0.01043 : 0.01039) * s(2 * F)
+      + (full ? 0.00734 : 0.00739) * E * s(N - M) - (full ? 0.00515 : 0.00514) * E * s(N + M) + (full ? 0.00209 : 0.00208) * E * E * s(2 * M)
+      - 0.00111 * s(N - 2 * F) - 0.00057 * s(N + 2 * F) + 0.00056 * E * s(2 * N + M) - 0.00042 * s(3 * N) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F)
+      - 0.00024 * E * s(2 * N - M) - 0.00017 * s(O) - 0.00007 * s(N + 2 * M) + 0.00004 * s(2 * N - 2 * F) + 0.00004 * s(3 * M) + 0.00003 * s(N + M - 2 * F)
+      + 0.00003 * s(2 * N + 2 * F) - 0.00003 * s(N + M + 2 * F) + 0.00003 * s(N - M + 2 * F) - 0.00002 * s(N - M - 2 * F) - 0.00002 * s(3 * N + M) + 0.00002 * s(4 * N);
+    [[325, 299.77, 0.107408], [165, 251.88, 0.016321], [164, 251.83, 26.651886], [126, 349.42, 36.412478], [110, 84.66, 18.206239], [62, 141.74, 53.303771], [60, 207.14, 2.453732],
+     [56, 154.84, 7.30686], [47, 34.52, 27.261239], [42, 207.19, 0.121824], [40, 291.34, 1.844379], [37, 161.72, 24.198154], [35, 239.56, 25.513099], [23, 331.55, 3.592518]]
+      .forEach(function (a) { d += a[0] * 1e-6 * s((a[1] + a[2] * k) * R); });
+    var at = new Date(Math.round(((d - 2440587.5) * 86400 - 70 + 9 * 3600) / 60) * 60000).toISOString();   // 70秒＝地球の自転のずれ
+    return { date: at.slice(0, 10), minute: parseHM(at.slice(11, 16)), full: full };
+  }
+  function moons(from, to) {                 // from〜to（両端を含む）の新月と満月
+    var out = [], k = Math.floor((Date.parse(from) - Date.parse('2000-01-06')) / 86400000 / 29.530588861 * 2 - 2) / 2, m;
+    for (; (m = moonAt(k)).date <= to; k += 0.5) if (m.date >= from) out.push(m);
+    return out;
+  }
+  function moonOn(date) { var m = moons(date, date)[0]; return m ? (m.full ? 'full' : 'new') : ''; }
+  var SUGO_START = '2027-01-01';
+  // 今日の地図まで。新月か満月の次の日から、次の新月か満月まで。days に当日（end）は入れない
+  function sugoStages(today) {
+    var t = today < SUGO_START ? SUGO_START : today, from = SUGO_START;
+    return moons(SUGO_START, addDays(t, 17)).reduce(function (list, m) {
+      if (list.length && list[list.length - 1].end >= t) return list;
+      var days = []; for (var d = from; d < m.date; d = addDays(d, 1)) days.push(d);
+      list.push({ from: from, end: m.date, full: m.full, days: days }); from = addDays(m.date, 1); return list;
+    }, []);
+  }
+  // 満月のまとめに出す「ひと月」の始まり：前の満月の次の日。はじめだけは出発の日
+  function sugoMonthFrom(stages, i) { for (var j = i - 1; j >= 0; j--) if (stages[j].full) return addDays(stages[j].end, 1); return SUGO_START; }
+  function sugoCount(data, from, to) {
+    var n = { rp: 0, apo: 0, ap: 0, hi: 0, ne: 0, ob: 0, o2: 0, item: 0 };
+    Object.keys(data.days).forEach(function (d) { if (d >= from && d <= to) Object.keys(n).forEach(function (k) { if (data.days[d][k]) n[k]++; }); });
+    data.items.forEach(function (x) { if (x.done && !x.drop && x.done >= from && x.done <= to) n.item++; });
+    return n;
+  }
+  // 何か1つでもできた日の数（ちびマスだけの日も数える）
+  function sugoActive(data) {
+    var on = {};
+    Object.keys(data.days).forEach(function (d) { if (d >= SUGO_START && Object.keys(data.days[d]).some(function (k) { return data.days[d][k]; })) on[d] = 1; });
+    data.items.forEach(function (x) { if (x.done && x.done >= SUGO_START && !x.drop) on[x.done] = 1; });
+    return Object.keys(on).length;
+  }
+
+  return { moonAt: moonAt, moons: moons, moonOn: moonOn, SUGO_START: SUGO_START, sugoStages: sugoStages, sugoMonthFrom: sugoMonthFrom, sugoCount: sugoCount, sugoActive: sugoActive, consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

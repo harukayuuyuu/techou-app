@@ -37,7 +37,7 @@
 
   function refresh() {
     var from = week ? Core.weekStart(date) : date, key = keyNow();
-    $('label').textContent = week ? Core.dateLabel(from).replace(/（.*/, '') + '〜' + Core.dateLabel(Core.addDays(from, 6)).replace(/（.*/, '') : month ? Number(date.slice(0, 4)) + '年' + Number(date.slice(5, 7)) + '月' : Core.dateLabel(date);
+    $('label').textContent = week ? Core.dateLabel(from).replace(/（.*/, '') + '〜' + Core.dateLabel(Core.addDays(from, 6)).replace(/（.*/, '') : month ? Number(date.slice(0, 4)) + '年' + Number(date.slice(5, 7)) + '月' : Core.dateLabel(date) + (moonMark(date) ? ' ' + moonMark(date) : '');
     $('date').value = date;
     $('toDay').setAttribute('aria-pressed', String(!week && !month)); $('toWeek').setAttribute('aria-pressed', String(week)); $('toMonth').setAttribute('aria-pressed', String(month));
     if (month) $('toMonth').hidden = false;
@@ -191,11 +191,11 @@
       week.days.forEach(function (d, i) {
         var cell = el('m-cell' + (d.inMonth ? '' : ' out') + (d.date === today.date ? ' is-today' : '') + (d.date === date ? ' is-on' : ''), '', row);
         cell.style.gridColumn = i + 1;
-        var top = el('m-top', '', cell); el('m-num', String(Number(d.date.slice(8))), top); if (d.note) el('m-note', d.note, top);
+        var top = el('m-top', '', cell); el('m-num', String(Number(d.date.slice(8))), top); if (moonMark(d.date)) el('m-moon', moonMark(d.date), top); if (d.note) el('m-note', d.note, top);
         var lines = el('m-lines', '', cell); d.lines.forEach(function (ev) { paint(el('m-line', '', lines), ev); });
         var foot = el('m-foot', '', cell); el('m-more', d.more ? '+' + d.more : '', foot);
         if (d.room >= 180) el('m-room' + (d.room >= 480 ? ' big' : ''), '空' + Math.floor(d.room / 60) + 'h', foot);
-        cell.setAttribute('aria-label', Core.dateLabel(d.date) + (d.note ? '、' + d.note : '') + (d.names.length ? '、' + d.names.join('、') : '') + (d.lines.length ? '、毎週などの予定' + d.lines.length + '件' : '') + (d.more ? '、ほか' + d.more + '件' : '') + (d.room >= 180 ? '、続けて' + Math.floor(d.room / 60) + '時間の空き' : ''));
+        cell.setAttribute('aria-label', Core.dateLabel(d.date) + ({ full: '、満月', 'new': '、新月' }[Core.moonOn(d.date)] || '') + (d.note ? '、' + d.note : '') + (d.names.length ? '、' + d.names.join('、') : '') + (d.lines.length ? '、毎週などの予定' + d.lines.length + '件' : '') + (d.more ? '、ほか' + d.more + '件' : '') + (d.room >= 180 ? '、続けて' + Math.floor(d.room / 60) + '時間の空き' : ''));
         cell.setAttribute('aria-pressed', String(d.date === date));
         press(cell, function () { pickDay(d.date); });
       });
@@ -365,7 +365,7 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks', 'night'].forEach(function (id) {
+  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks', 'night', 'restAsk'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
@@ -693,6 +693,7 @@
         return ask('cancelSeries', { kind: body.kind, id: body.id, etag: r.event.etag }).then(refresh);
       });
       go(day);
+      if (all && $('eAway').checked && (body.away === 'on' || body.allDay)) askRest(title, day, endDay);
     }).catch(function (err) { $('eError').textContent = '保存できたか確かめられませんでした：' + explain(err); })
       .then(function () { working($('editor'), false); $('eSave').textContent = '保存'; });
   };
@@ -1023,6 +1024,8 @@
   function helperOn(h) {
     helper = h || null; $('toMonth').hidden = !(helper && helper.month) && !month;
     $('helperBar').hidden = !helper; $('tHelper').hidden = !helper; $('toNight').hidden = !(helper && helper.night);
+    $('toSugo').hidden = $('nSugo').hidden = !(helper && helper.sugo);
+    if (helper && helper.sugo) askMoon();
     if (helper && helper.night) adviseThink();
     if (helper && /[?&]open=thanks\b/.test(location.search) && !openedOnce) { openedOnce = true; openThanks(); }
   }
@@ -1390,6 +1393,38 @@
   $('cClose').onclick = $('cStop').onclick = function () { $('consult').close(); };
   $('consult').addEventListener('close', function () { consultTurn++; $('cText').value = $('cList').textContent = ''; });
 
+  /* ---------- 目標すごろくへの入口と、満月・新月 2026-12-31 ---------- */
+  function openSugo(moon) { location.href = 'sugoroku.html' + (moon ? '?moon=1' : ''); }
+  $('toSugo').onclick = function () { openSugo(false); };
+  $('nSugo').onclick = function () { openSugo(false); };
+  // 満月と新月の日に、はじめて開いたとき1回だけ聞く。その日は、考える時間の声かけを休む
+  function askMoon() {
+    var today = Core.now().date, m = today >= Core.SUGO_START ? Core.moonOn(today) : '';
+    $('toSugo').textContent = (m ? moonMark(today) : '🎲') + ' すごろく';
+    if (!m || load('techou.moonDay') === today || document.querySelector('dialog[open]')) return;
+    keep('techou.moonDay', today);
+    $('mqHead').textContent = moonMark(today) + ' 今日は' + (m === 'full' ? '満月' : '新月') + 'です';
+    $('mqText').textContent = m === 'full' ? '何か手放すものはありますか？' : '何か新しく始めるものはありますか？';
+    $('moonAsk').showModal();
+  }
+  function moonMark(d) { var m = Core.moonOn(d); return m === 'full' ? '🌕' : m === 'new' ? '🌑' : ''; }
+  $('mqGo').onclick = function () { $('moonAsk').close(); openSugo(true); };
+  $('mqNo').onclick = function () { $('moonAsk').close(); };
+  // 旅行・休みの予定を入れたら、すごろくのお休みもすすめる
+  var restFor = null;
+  function askRest(name, from, to) {
+    if (!helper || !helper.sugo || to < Core.now().date || to < Core.SUGO_START) return;
+    restFor = { id: 'r' + newId().slice(0, 20), from: from, to: to, name: name.slice(0, 20) };
+    $('rqText').textContent = shortDate(from) + (to === from ? '' : '〜' + shortDate(to)) + 'は、すごろくもお休みにしますか？ お休みの間は、マスが灰色になりません。';
+    $('rqMsg').textContent = ''; $('restAsk').showModal();
+  }
+  $('rqYes').onclick = function () {
+    working($('restAsk'), true); $('rqMsg').textContent = '';
+    ask('addSugoRest', restFor).then(function () { $('restAsk').close(); toast('すごろくもお休みにしました'); }, function (e) { $('rqMsg').textContent = '保存できませんでした：' + explain(e); })
+      .then(function () { working($('restAsk'), false); });
+  };
+  $('rqNo').onclick = function () { $('restAsk').close(); };
+
   /* ---------- 夜の振り返り（点数・件数・連続記録は出さない。AI には送らない） ---------- */
   var MOOD = [['good', '元気'], ['normal', 'ふつう'], ['tired', '疲れた']], THOUGHT = [['yes', 'はい'], ['no', 'いいえ']], night = null, nightTurn = 0, picked = null;
   function nightDay() { var n = Core.now(); return n.minute < 240 ? Core.addDays(n.date, -1) : n.date; }   // 朝4時までは、前の日の分
@@ -1464,6 +1499,7 @@
   // again：今日もう出していても、出し直す（「疲れた」と入れたとき）
   function adviseThink(again) {
     var day = Core.now().date;
+    if (helper && helper.sugo && day >= Core.SUGO_START && Core.moonOn(day)) return;   // 満月と新月の日は、月の問いかけだけにする
     if (advising || (!again && (load(THINK_KEY) === day || !$('thinkBar').hidden))) return;
     if (!prefs || Core.now().minute > prefs.dayTo - 15 || (!again && Core.now().minute < 240)) return;   // 夜おそくと、朝4時までは勧めない
     advising = true;
@@ -1653,7 +1689,7 @@
   /* ---------- 新しい画面を自動で読む ----------
    * version.txt（いつも公開中の版）と、この画面の版を比べる。違えば、全部のファイルを読み直してから開き直す。
    * 書いている途中・保存の途中では開き直さない。同じ版で何度も開き直さないよう、10分は間をあける */
-  var FILES = ['./', 'index.html', 'task/', 'task/index.html', 'core.js', 'techou.js', 'techou.css'];
+  var FILES = ['./', 'index.html', 'task/', 'task/index.html', 'core.js', 'techou.js', 'techou.css', 'sugoroku.html', 'sugoroku.js', 'sugoroku.css'];
   var env = window.TECHOU_UPDATE || { fetch: function (u, o) { return fetch(u, o); }, reload: function () { location.reload(); }, on: !window.TECHOU_TRANSPORT };
   var checkedAt = 0, waiting = '';
   function inUse() {

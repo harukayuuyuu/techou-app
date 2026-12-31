@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="0e4ada5c4379">
+<meta name="app-version" content="db87386b5419">
 <title>手帳</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="techou.css?v=0e4ada5c4379">
+<link rel="stylesheet" href="techou.css?v=db87386b5419">
 </head>
 <body>
 <header>
@@ -122,6 +122,7 @@
   <p id="dText"></p>
   <p id="dComment"></p>
   <p id="dError" class="error" role="alert"></p>
+  <button id="dRest" class="main d-rest" type="button" hidden>☀️ 休めた（すごろくに記録）</button>
   <div id="dNormal" class="row">
     <button id="dEdit" class="main">直す</button>
     <button id="dDelete" class="text danger">消す</button>
@@ -333,6 +334,13 @@
   <div class="row"><button id="mqGo" class="main" type="button">お月さまと話す</button><button id="mqNo" class="text" type="button">あとで</button></div>
 </dialog>
 
+<dialog id="restPick" aria-labelledby="pHead">
+  <h2 id="pHead">昼に休む</h2>
+  <p id="pText"></p>
+  <p id="pMsg" class="error" role="alert"></p>
+  <div class="row p-row"><button id="pNap" class="main" type="button">😴 お昼寝</button><button id="pThink" class="main" type="button">🌿 考える時間</button><button id="pNo" class="text" type="button">やめる</button></div>
+</dialog>
+
 <dialog id="restAsk" aria-labelledby="rqHead">
   <h2 id="rqHead">すごろくのお休み</h2>
   <p id="rqText"></p>
@@ -372,7 +380,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=0e4ada5c4379"></script>
-<script src="techou.js?v=0e4ada5c4379"></script>
+<script src="core.js?v=db87386b5419"></script>
+<script src="techou.js?v=db87386b5419"></script>
 </body>
 </html>

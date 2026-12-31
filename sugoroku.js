@@ -82,7 +82,7 @@ $('rt').textContent=`何か1つでもできた日に、1人増えます。いま
 $('td').textContent=pre?'出発は1月1日':jp(now);
 $('ts').textContent=pre?'5人のコマがスタートで待っています。今日は練習。押しても記録には残りません。':moonDay?`今日は${s.full?'満月':'新月'}。全員あつまってお休みの日です。押したい時は押せます。`:r?`${r.name}の日。何も押さなくても灰色になりません。`:`次の${s.full?'満月':'新月'}まで、あと${gap(now,s.end)}日。`;
 $('tb').innerHTML=(moonDay?`<button class="t" style="--c:#ee7a22" data-m="${cur}" ${ready?'':'disabled'}>${s.full?'🌕':'🌑'} お月さまと話す</button>`:'')+btns(now,t=>t[0]!=='ne')+(pre||plus(now,-1)>=START?btns(pre?now:plus(now,-1),t=>t[0]==='ne','ゆうべ'):'');
-$('add').disabled=!ready;
+$('add').disabled=$('thanks').disabled=!ready;
 const li=(id,v)=>{$(id).innerHTML=String(v||'').split('\n').filter(x=>x.trim()).map(x=>`<li>${esc(x)}</li>`).join('')};li('route',data.set.route);li('view',data.set.view);$('far').hidden=!(data.set.route||data.set.view)};
 const btns=(d,only,head='')=>T.filter(only||(()=>true)).map(t=>{const x=d+'|'+t[0];return `<button class="t" style="--c:${t[3]||L[t[2]][2]}" data-k="${t[0]}" data-d="${d}" aria-pressed="${!!data.days[d]?.[t[0]]}" ${ready?'':'disabled'}>${head}${esc(label(t))}${failed[x]?'<span class="w">まだ保存していません</span>':''}</button>`}).join('');
 const hit=b=>{const k=b.dataset.k,d=b.dataset.d;if(!ready)return;if(d<START){chin();$('msg').textContent='（練習）'+W[k];return}
@@ -126,11 +126,20 @@ const shSet=()=>sheet(`<h2>すごろくの設定</h2><label>お休みの期間�
 <div class="pair"><div><label for="rf">始まり</label><input id="rf" type="date"></div><div><label for="rt2">終わり</label><input id="rt2" type="date"></div></div><label for="rn">名前</label><input id="rn" maxlength="20" autocomplete="off" placeholder="例：旅行"><div class="r"><button class="p s" data-ra>お休みを足す</button></div>
 <h2 style="margin-top:24px">名前と文</h2>${f('ob','おばあちゃん（ピンク）の呼び名')}${f('o2','おばあちゃん（黄緑）の呼び名')}${[1,2,3,4,5,6].map(i=>f('d'+i,'サイコロの'+i)).join('')}${f('goal','院内AIの目標')}${f('goalDate','目標の日','date')}${f('route','霧の向こうのルート（1行に1つ）','area')}${f('view','道の先に見える景色（1行に1つ）','area')}<p class="err" role="alert"></p>`,null,'<div class="r"><button class="p" data-save>保存</button><button class="p s" data-x>とじる</button></div>');
 
+/* ---------- 役立ち記録。手帳と同じ場所に入る。数や点数は出さず、マスや人の輪にも数えない ---------- */
+let thId='';
+const shThanks=()=>{thId=newId()+newId();sheet(`<h2>🤝 役立ち記録</h2><fieldset class="kinds"><legend>種類</legend><label><input type="radio" name="hk" value="self" checked> 自分の記録</label><label><input type="radio" name="hk" value="words"> もらった言葉</label></fieldset>
+<label for="hw">何が助かったか・役に立ったか</label><textarea id="hw" rows="2" maxlength="300"></textarea><label for="ho">誰が（名前か役割）</label><input id="ho" maxlength="60" autocomplete="off"><p class="ask">患者さんの情報は入れないでください。</p><p class="err" role="alert"></p><p id="hl" class="ask" style="white-space:pre-line">今日の記録を読んでいます…</p>`,null,'<div class="r"><button class="p" data-th>記録する</button><button class="p s" data-x>とじる</button><button class="p s" data-past>これまでを見る</button></div>');
+const d=Core.now().date;ask('listThanks',{from:d,to:d}).then(r=>{if($('hl'))$('hl').textContent=r.items.length?'今日の記録\n'+r.items.map(x=>'・'+x.what+(x.who?'（'+x.who+'）':'')).join('\n'):''},()=>{if($('hl'))$('hl').textContent='今日の記録を読めませんでした。書くことはできます。'})};
+const putThanks=b=>{const what=$('hw').value.trim();if(!what)return $('hw').focus();
+work(b,ask('addThanks',{id:thId,date:Core.now().date,kind:document.querySelector('[name=hk]:checked').value,who:$('ho').value.trim(),what,how:'now'})).then(()=>{chin();shut();$('msg').textContent='役立ち記録を残しました。'},e=>err('保存できませんでした：'+why(e)))};
+
 /* ---------- 操作 ---------- */
 const act=a=>{if(!ready)return;const k=a[0],id=a.slice(2);k==='d'?shDay(id):k==='i'?shItem(id):k==='m'?shMoon(+id):sheet('<small>スペシャルマス</small><h2>おばあちゃんと話せたら、ピョンと3マス</h2><p style="margin-top:6px">日付はなし。話せた日に、上のボタンを押してね。2人と話せたら6マス進みます。</p>')};
 document.addEventListener('keydown',v=>{const g=v.target.closest?.('.sp');if(g&&(v.key==='Enter'||v.key===' ')){v.preventDefault();act(g.dataset.a)}});
 document.addEventListener('click',v=>{const g=v.target.closest('.sp');if(g)return act(g.dataset.a);const b=v.target.closest('button');if(!b||b.disabled)return;const D=b.dataset;
 if(D.k)return hit(b);if(D.m!=null)return shMoon(+D.m);if('x'in D)return shut();if(!ready)return;
+if('th'in D)return putThanks(b);if('past'in D){location.href='./?open=thanks';return}
 if(D.done){const o=data.items.find(x=>x.id===D.done),was=o.done;return saveItem(b,{id:o.id,done:was?'':now},()=>{shut();if(!was){chin();$('msg').textContent='ちびマスを1つ通過！'}else $('msg').textContent='「まだ」に戻しました。'})}
 if(D.drop)return saveItem(b,{id:D.drop,drop:now},()=>{again();$('msg').textContent='手放しました。おつかれさま。'});
 if(D.un)return saveItem(b,{id:D.un,drop:''},()=>{again();$('msg').textContent='復活しました。'});
@@ -139,7 +148,7 @@ if('ra'in D){const o={id:'r'+newId(),from:$('rf').value,to:$('rt2').value,name:$
 if(D.rd)return work(b,ask('removeSugoRest',{id:D.rd})).then(()=>read()).then(shSet,e=>err('消せませんでした：'+why(e)));
 if('save'in D){const set={};['ob','o2','d1','d2','d3','d4','d5','d6','goal','goalDate','route','view'].forEach(k=>set[k]=$('s_'+k).value);return work(b,ask('saveSugoSet',{set})).then(()=>{data.set=set;draw();shut();$('msg').textContent='設定を保存しました。'},e=>err('保存できませんでした：'+why(e)))}
 if(b.id==='dd'){const d=D.e,si=+D.si,n=Math.floor(Math.random()*6)+1;b.classList.add('go');tone(300,.15,.06);return work(b,Promise.all([ask('saveSugoMoon',{date:d,moon:ST[si].full?'full':'new',dice:n}),new Promise(r=>setTimeout(r,calm?0:700))])).then(([r])=>{data.moons[d]={...r.moon,note:data.moons[d]?.note??r.moon.note};if($('nt')?.dataset.e===d&&$('sh').open)again();chin()},e=>{b.classList.remove('go');err('サイコロを保存できませんでした：'+why(e))})}});
-$('add').onclick=()=>{if(ready)shAdd()};$('gear').onclick=()=>{if(ready)shSet()};
+$('add').onclick=()=>{if(ready)shAdd()};$('thanks').onclick=()=>{if(ready)shThanks()};$('gear').onclick=()=>{if(ready)shSet()};
 const sound=()=>{$('snd').textContent='音：'+(snd?'あり':'なし');$('snd').setAttribute('aria-pressed',snd)};sound();
 $('snd').onclick=()=>{snd=!snd;keep('techou.sugoSound',snd?'on':'off');sound()};
 $('older').onclick=()=>{shownOlder++;draw()};

@@ -274,6 +274,11 @@
       });
     }
     draw(m.main, area);
+    var rest = view.small || placing ? null : restSlot(m);
+    if (rest) {
+      var g = el('rest', '🌿 昼に休む？', area); g.setAttribute('aria-label', Core.hm(rest.start) + 'から30分、昼に休む時間を入れる');
+      press(g, function () { pickRest(rest); }); place(g, rest.start, rest.start + rest.minutes);
+    }
     if (m.side.length) draw(m.side, el('area side', '', col));
   }
 
@@ -364,7 +369,7 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks', 'night', 'restAsk'].forEach(function (id) {
+  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks', 'night', 'restAsk', 'restPick'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
@@ -452,6 +457,7 @@
       $('dLinks').appendChild(anchor({ url: prefs.bizUrl }, '事業家アプリを開く', 'go biz-go')); $('dLinks').hidden = false;
     }
     $('dError').textContent = '';
+    $('dRest').hidden = !(helper && helper.sugo && ev.think === 'on' && !ev.allDay && kind !== 'other' && Core.local(ev.start).date >= Core.SUGO_START && Date.parse(ev.start) <= Date.now());
     $('dEdit').hidden = $('dDelete').hidden = kind === 'other' || !!ev.locked;
     if (ev.biz) $('dDelete').hidden = true;
     $('dEdit').textContent = ev.biz ? '①〜④・準備時間' : ev.repeat ? 'この日だけ直す' : '直す';
@@ -1520,16 +1526,41 @@
     }).catch(function () { /* 読めないときは、次に開いたときに */ }).then(function () { advising = false; });
   }
   $('thinkNo').onclick = thinkEnd;
-  function putQuiet(title) {
+  function putQuiet(title, pick) {           // pick：うすい枠から選んだとき
     var s = thinkSlot, body = { kind: 'block', id: newId(), title: title, comment: '', date: s.date, time: ('0' + Core.hm(s.start)).slice(-5), minutes: s.minutes, think: 'on', buffer: 'off' };
-    working($('thinkBar'), true);
+    var box = pick || $('thinkBar'); working(box, true);
     ask('createEvent', body).then(function (r) {
-      thinkEnd(); go(s.date);
+      if (pick) pick.close(); if (!pick || s.date === Core.now().date) thinkEnd(); go(s.date);
       toast('入れました：' + title + '（' + Core.hm(s.start) + 'から）', function () { return ask('deleteEvent', { kind: 'block', id: body.id, etag: r.event.etag }).then(refresh); });
-    }, function (e) { $('thinkText').textContent = '入れられたか確かめられませんでした：' + explain(e); }).then(function () { working($('thinkBar'), false); });
+    }, function (e) { $(pick ? 'pMsg' : 'thinkText').textContent = '入れられたか確かめられませんでした：' + explain(e); }).then(function () { working(box, false); });
   }
   $('thinkOk').onclick = function () { putQuiet('考える時間'); };
   $('napOk').onclick = function () { putQuiet(NAP); };
+
+  // 毎日の昼休みの、うすい枠（1日の画面だけ）。見せるだけで、押して選ぶまで何も書き込まない
+  function restSlot(m) {
+    var now = Core.now();
+    if (!helper || !helper.night || m.date < now.date || m.main.some(function (x) { return x.ev.think === 'on'; })) return null;
+    var s = Core.quietSlot(m, m.date === now.date ? now.minute : 0, 30);
+    return s && { start: s.start, inside: s.inside, minutes: 30, date: m.date };
+  }
+  function pickRest(s) {
+    thinkSlot = s;
+    $('pText').textContent = Core.dateLabel(s.date) + '　' + Core.hm(s.start) + 'から' + s.minutes + '分' + (s.inside ? '（「' + s.inside + '」の間）' : '') + '。あとで動かせます。';
+    $('pMsg').textContent = ''; $('restPick').showModal();
+  }
+  $('pNap').onclick = function () { putQuiet(NAP, $('restPick')); };
+  $('pThink').onclick = function () { putQuiet('考える時間', $('restPick')); };
+  $('pNo').onclick = function () { $('restPick').close(); };
+  // 昼に休めたら、すごろくの「昼に整えた」にも印を付ける
+  $('dRest').onclick = function () {
+    var d = Core.local(open.ev.start).date;
+    working($('detail'), true); $('dError').textContent = '';
+    ask('setSugoDay', { date: d, key: 'hi', on: true }).then(function (r) {
+      $('detail').close();
+      if (r.was) toast('すごろくには、もう記録してあります'); else toast('すごろくの「昼に整えた」に記録しました', function () { return ask('setSugoDay', { date: d, key: 'hi', on: false }); });
+    }, function (e) { $('dError').textContent = '記録できませんでした：' + explain(e); }).then(function () { working($('detail'), false); });
+  };
 
   /* ---------- 探す ---------- */
   $('find').onclick = function () {

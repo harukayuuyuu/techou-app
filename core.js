@@ -103,8 +103,10 @@ var Core = (function () {
     }
     take(r.fixed, 'fixed'); take(r.blocks, 'block'); take(r.others, 'other');
     // 時間が重なっている予定を、お互いに覚えておく（準備時間どうしの重なりは数えない）
+    // 勤務などの長い予定（4時間以上）の間に、昼に休む時間を入れたときは、重なりとしない
+    function restIn(a, b) { return a.ev.think === 'on' && b.real.end - b.real.start >= 240 && b.real.start <= a.real.start && a.real.end <= b.real.end; }
     m.main.forEach(function (x) {
-      x.clash = m.main.filter(function (y) { return y !== x && y.real.start < x.real.end && x.real.start < y.real.end; }).map(function (y) { return y.ev.title; });
+      x.clash = m.main.filter(function (y) { return y !== x && !restIn(x, y) && !restIn(y, x) && y.real.start < x.real.end && x.real.start < y.real.end; }).map(function (y) { return y.ev.title; });
     });
     m.gaps = gaps(m.main.map(function (x) { return x.real; }).concat(m.buffers), set.dayFrom, set.dayTo);
     m.gaps.forEach(function (g) { m.total += g.end - g.start; });

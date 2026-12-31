@@ -348,3 +348,6 @@ main.loading .month { opacity: .45; }
 .more > summary::before { content: '▸'; } .more[open] > summary::before { content: '▾'; }
 #prefs #free { margin-top: 12px; border: 1px solid #b9b5a8; background: #fff; padding: 0 14px; }
 .think-bar .row { flex-wrap: wrap; }
+.rest { position: absolute; right: 2px; width: 46%; z-index: 2; box-sizing: border-box; border: 2px dashed oklch(.62 .08 180); border-radius: 8px; background: oklch(.98 .015 180 / .88); color: #235a3f; font-size: 13.5px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rest:hover { background: oklch(.94 .03 180); }
+.d-rest { margin-bottom: 10px; } .p-row { flex-wrap: wrap; }

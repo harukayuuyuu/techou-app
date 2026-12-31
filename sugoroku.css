@@ -23,7 +23,7 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .sp{cursor:pointer;outline:none}.sp:focus-visible .o{stroke:var(--or);stroke-width:6}
 .pc{pointer-events:none}
 .tw{animation:tw 1.6s ease-in-out infinite alternate}.tw.b{animation-delay:.8s}@keyframes tw{from{opacity:.25}to{opacity:1}}
-#sh textarea,#sh input:not([type=checkbox]){display:block;width:100%;margin-top:4px;border:2px solid #b9bac2;border-radius:12px;padding:10px;font-size:16px;font-weight:500}
+#sh textarea,#sh input:not([type=radio]){display:block;width:100%;margin-top:4px;border:2px solid #b9bac2;border-radius:12px;padding:10px;font-size:16px;font-weight:500}
 .dc{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center;margin-top:14px}.dc button{width:72px;height:76px;border:0;background:none;padding:0}.dc svg{width:100%;display:block}
 .go{animation:go .7s}@keyframes go{35%{transform:translateY(-24px) rotate(220deg)}70%{transform:translateY(0) rotate(390deg)}100%{transform:rotate(360deg)}}
 .f{background:#f39a3a;padding:36px 16px}.f>div{max-width:760px;margin:auto}#ring{display:block;width:100%;max-width:620px;margin:auto}
@@ -46,3 +46,4 @@ nav .p.s{background:#fff}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hop{animation:hop .7s ease-in-out}@keyframes hop{45%{transform:translateY(-34px) scale(1.25)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.hop{animation:none}}
+#sh .kinds{border:0;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px}#sh .kinds legend{font-weight:700}#sh .kinds label{margin:0;display:flex;align-items:center;gap:8px;min-height:44px}#sh .kinds input{width:20px;height:20px}

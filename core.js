@@ -179,16 +179,25 @@ var Core = (function () {
     return { text: due === addDays(today, 1) ? '明日まで' : short + 'まで', late: false };
   }
 
-  // 考える時間を置く時刻。15時にいちばん近い空き。なければ null
-  function thinkSlot(list, now, minutes) {
-    var best = null, from = Math.ceil(now / STEP) * STEP;
-    list.forEach(function (g) {
-      var a = Math.ceil(Math.max(g.start, from) / STEP) * STEP, z = Math.floor((g.end - minutes) / STEP) * STEP;
-      if (z < a) return;
-      var at = Math.max(a, Math.min(900, z));
-      if (best === null || Math.abs(at - 900) < Math.abs(best - 900)) best = at;
-    });
-    return best;
+  // 昼に休む時間を置く所。11時〜15時の間で、12時にいちばん近い空き。なければ null
+  //   4時間以上の長い予定（勤務など）でふさがっているときは、その間に置く。inside にその予定の名前を入れる
+  function quietSlot(m, now, minutes) {
+    var LONG = 240, FROM = 660, TO = 900, NOON = 720, from = Math.max(FROM, Math.ceil(now / STEP) * STEP);
+    function pick(busy) {
+      var best = null;
+      gaps(busy, from, TO).forEach(function (g) {
+        var z = g.end - minutes; if (z < g.start) return;
+        var at = Math.max(g.start, Math.min(NOON, z));
+        if (best === null || Math.abs(at - NOON) < Math.abs(best - NOON)) best = at;
+      });
+      return best;
+    }
+    function real(x) { return x.real; }
+    var long = m.main.filter(function (x) { return x.real.end - x.real.start >= LONG; }), at = pick(m.main.map(real).concat(m.buffers));
+    if (at !== null) return { start: at, inside: '' };
+    at = pick(m.main.filter(function (x) { return long.indexOf(x) < 0; }).map(real));
+    var over = at === null ? null : long.filter(function (x) { return x.real.start < at + minutes && at < x.real.end; })[0];
+    return over ? { start: at, inside: over.ev.title } : null;
   }
 
   // 月を n だけ動かす。その日がない月では、月の最後の日にする
@@ -343,5 +352,5 @@ var Core = (function () {
     return Object.keys(on).length;
   }
 
-  return { moonAt: moonAt, moons: moons, moonOn: moonOn, SUGO_START: SUGO_START, sugoStages: sugoStages, sugoMonthFrom: sugoMonthFrom, sugoCount: sugoCount, sugoActive: sugoActive, consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, thinkSlot: thinkSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  return { moonAt: moonAt, moons: moons, moonOn: moonOn, SUGO_START: SUGO_START, sugoStages: sugoStages, sugoMonthFrom: sugoMonthFrom, sugoCount: sugoCount, sugoActive: sugoActive, consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, quietSlot: quietSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

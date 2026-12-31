@@ -45,7 +45,6 @@
     $('prev').setAttribute('aria-label', week ? '前の週' : month ? '前の月' : '前の日'); $('next').setAttribute('aria-label', week ? '次の週' : month ? '次の月' : '次の日');
     $('message').textContent = '';
     if (shown !== key) clear();              // 別の日の予定を残さない
-    $('free').hidden = !prefs || month;
     if (!ready()) { $('summary').textContent = ''; openSettings(true); return; }
     var mine = ++request;
     $('day').classList.add('loading');
@@ -54,7 +53,7 @@
       if (mine !== request) return;          // 途中で別の日に移ったら捨てる
       if (!(r.api >= 9)) throw new Error(OLD_GAS);
       var fresh = !prefs;
-      loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks); $('free').hidden = month;
+      loadedAt = Date.now(); prefs = r.settings; $('testMark').hidden = !r.test; tasksOn(!!r.tasks);
       helperOn(r.helper);
       if (month) renderMonth(r); else render(r);
       shown = key;
@@ -228,7 +227,7 @@
       var pale = x.kind === 'other' || !!x.ev.free, text = x.real ? when(x.ev) : allDayText(x.ev);
       var n = el('m-item', '', box), dot = el('m-dot ' + (pale ? 'other' : x.kind), '', n), body = el('', '', n);
       if (!pale) paint(dot, x.ev);
-      el('hwhen', text, body); var name = el('hname', (x.kind === 'fixed' && !pale ? '🔒' : '') + (x.ev.think === 'on' ? '🌿 ' : '') + x.ev.title, body);
+      el('hwhen', text, body); var name = el('hname', (x.kind === 'fixed' && !pale ? '🔒' : '') + (quietIcon(x.ev) ? quietIcon(x.ev) + ' ' : '') + x.ev.title, body);
       if (!pale) star(name, Number(x.ev.mark.matrix) || 0);
       press(n, function () { detail(x.ev, x.kind, text, x.clash); });
     });
@@ -260,11 +259,11 @@
         var span = Core.hm(x.real.start) + '–' + Core.hm(x.real.end);
         if (!pale) paint(n, x.ev);
         if (view.small) {
-          n.textContent = pale ? '' : (x.clash.length ? '⚠️' : '') + (x.ev.think === 'on' ? '🌿' : '') + (mark && mark !== 2 ? MARK[mark] : '') + x.ev.title;   // 週では②は⭐だけ
+          n.textContent = pale ? '' : (x.clash.length ? '⚠️' : '') + quietIcon(x.ev) + (mark && mark !== 2 ? MARK[mark] : '') + x.ev.title;   // 週では②は⭐だけ
         } else {
           if (!pale) { var k = document.createElement('i'); k.textContent = (x.clash.length ? '⚠️' : '') + MARK[mark]; n.appendChild(k); }
           var time = document.createElement('time'); time.textContent = x.lanes > 1 && tall < 44 ? Core.hm(x.real.start) : span; n.appendChild(time);   // 重なって細いときは開始だけ
-          n.appendChild(document.createTextNode((x.kind === 'fixed' ? '🔒' : '') + (x.ev.think === 'on' ? '🌿 ' : '') + (x.ev.taskId ? '☑ ' : '') + x.ev.title));
+          n.appendChild(document.createTextNode((x.kind === 'fixed' ? '🔒' : '') + (quietIcon(x.ev) ? quietIcon(x.ev) + ' ' : '') + (x.ev.taskId ? '☑ ' : '') + x.ev.title));
         }
         if (!pale) star(n, mark);
         n.setAttribute('aria-label', (view.small ? Core.dateLabel(m.date) : '') + span + ' ' + x.ev.title + (pale ? '' : '、' + (x.kind === 'fixed' ? '動かせない予定' : '動かせる予定') + '、' + MATRIX[mark] + (x.clash.length ? '、ほかの予定と重なっています' : '')));
@@ -433,7 +432,7 @@
       var c = category(ev);
       if (ev.biz) lines.push(ev.biz === 'maybe' ? '出欠：迷っている（時間は空けてあります）' : '出欠：出席予定');
       lines.push('種類：' + (ev.biz ? '事業' : c ? c.name + (ev.mark.category ? '' : '（自動）') : 'なし') + '　マトリックス：' + MATRIX[Number(ev.mark.matrix) || 0]);
-      if (ev.think === 'on') lines.push('🌿 考える時間。ひとりで静かに考えるための時間です');
+      if (ev.think === 'on') lines.push(ev.title === NAP ? '😴 お昼寝。体を休める時間です' : '🌿 考える時間。ひとりで静かに考えるための時間です');
       else if (ev.people === 'on' || (!ev.people && meets(ev.title))) lines.push('人と関わる' + (ev.people ? '' : '（自動）'));
       if (kind === 'fixed' && ev.buffer === 'on' && !ev.free) lines.push('前後に移動・準備時間を' + prefs.buffer + '分ずつ');
       lines.push(remindText(ev));
@@ -637,9 +636,13 @@
     $('eRemind').checked = false; $('eError').textContent = '';
     $('eRuleBox').hidden = !!ev; $('eRule').textContent = ''; $('eUntil').value = '';
     $('eEvery').value = 1; dayBoxes().forEach(function (c) { c.checked = false; }); fillRule();
-    showNote();
+    showNote(); openMore();
     $('editor').showModal(); $('editor').scrollTop = 0;
     if (copy) $('eDate').focus(); else if (!ev) $('eTitle').focus();
+  }
+  // 中に入っているものがあれば、「くわしく」を開いておく
+  function openMore() {
+    $('eMore').open = $('eForm').classList.contains('only-mark') || !!($('eRule').value || $('eMatrix').value || $('eThink').checked || $('ePeople').value || $('eComment').value || $('ePlace').value || $('eMonth').checked);
   }
   $('eCancel').onclick = function () { $('editor').close(); };
 
@@ -948,6 +951,7 @@
     if ($('kCat').selectedIndex < 0) $('kCat').value = '';
     $('kMarks').hidden = !taskData.marks; $('kPeople').checked = !!t.people; $('kSystem').checked = !!t.system;
     $('kSteps').textContent = ''; t.steps.forEach(stepRow); $('kError').textContent = '';
+    $('kMore').open = (t.repeat || 'none') !== 'none' || !!(t.estimate || t.people || t.system || t.steps.length);
     $('tEditor').showModal(); $('tEditor').scrollTop = 0;
   }
   $('kCancel').onclick = function () { $('tEditor').close(); };
@@ -1116,7 +1120,7 @@
     var state = el('h-line', '', box), row = el('row', '', box);
     var yes = button('いいよ', 'main', function () {
       working(box, true); state.textContent = '書き込んでいます…';
-      ask('saveNight', { date: day, mood: 'tired' }).then(function () { row.textContent = ''; state.textContent = '✓ 記録しました。考える時間は30分を勧めます'; state.className = 'h-done'; adviseThink(true); },
+      ask('saveNight', { date: day, mood: 'tired' }).then(function () { row.textContent = ''; state.textContent = '✓ 記録しました。' + (Core.now().minute > 870 || Core.now().minute < 240 ? '次の昼に、30分休むことを勧めます' : '昼に30分休むことを勧めます'); state.className = 'h-done'; adviseThink(true); },
         function (e) { working(box, false); state.textContent = '書き込めたか確かめられませんでした：' + explain(e); state.className = 'error'; });
     }, row); yes.dataset.yes = '1';
     button('やめる', 'text', function () { box.remove(); }, row);
@@ -1175,7 +1179,7 @@
       };
       buttons(ready1 ? 'いいよ' : '', function () {
         $('helper').close(); edit(null, x.kind, x.time ? Core.parseHM(x.time) : 9 * 60, x.minutes || 60, x.date || date);
-        $('eTitle').value = x.title; fillCategory(x.title); $('eCat').value = x.category; $('eMatrix').value = x.matrix; $('eComment').value = x.comment; $('ePlace').value = x.location; $('eAll').checked = x.allDay; showNote(); box.remove();
+        $('eTitle').value = x.title; fillCategory(x.title); $('eCat').value = x.category; $('eMatrix').value = x.matrix; $('eComment').value = x.comment; $('ePlace').value = x.location; $('eAll').checked = x.allDay; showNote(); openMore(); box.remove();
       });
       if (!ready1) state.textContent = '日付と時刻を「直してから」で選んでください';
     } else if (x.type === 'event_change') {
@@ -1493,34 +1497,39 @@
     }).catch(function (e) { $('nList').textContent = ''; $('nPast').hidden = false; $('nMsg').textContent = '読めませんでした：' + explain(e); });
   };
 
-  /* ---------- 考える時間：その日はじめて開いたときに1回だけ勧める。OK を押すまで入れない ---------- */
-  var THINK_KEY = 'techou.think', thinkSlot = null, advising = false;
+  /* ---------- 昼に休む時間（考える時間・お昼寝）：疲れた日と、人と会う予定が続いた日だけ勧める。押すまで入れない 2026-12-31 ----------
+   * 置くのは11時から15時の間で、12時にいちばん近い空き */
+  var THINK_KEY = 'techou.think', thinkSlot = null, advising = false, NAP = 'お昼寝';
+  function quietIcon(ev) { return ev.think !== 'on' ? '' : ev.title === NAP ? '😴' : '🌿'; }
   function thinkEnd() { $('thinkBar').hidden = true; keep(THINK_KEY, Core.now().date); }
   // again：今日もう出していても、出し直す（「疲れた」と入れたとき）
   function adviseThink(again) {
-    var day = Core.now().date;
+    var day = Core.now().date, minute = Core.now().minute;
     if (helper && helper.sugo && day >= Core.SUGO_START && Core.moonOn(day)) return;   // 満月と新月の日は、月の問いかけだけにする
     if (advising || (!again && (load(THINK_KEY) === day || !$('thinkBar').hidden))) return;
-    if (!prefs || Core.now().minute > prefs.dayTo - 15 || (!again && Core.now().minute < 240)) return;   // 夜おそくと、朝4時までは勧めない
+    if (!prefs || minute > 870 || minute < 240) return;   // 14時半をすぎたら、今日の分は勧めない
     advising = true;
     Promise.all([ask('thinkAdvice', { date: day }), ask('getDay', { date: day })]).then(function (r) {
       if (r[0].has) { thinkEnd(); return; }
-      var n = Core.now(), slot = Core.thinkSlot(Core.dayModel(r[1], day, r[1].settings).gaps, n.date === day ? n.minute : 0, r[0].minutes);
-      var why = { tired: '疲れているようなので、長めにしました。', people: '人と関わる予定が続いたので、長めにしました。' }[r[0].why] || '';
-      thinkSlot = slot === null ? null : { date: day, start: slot, minutes: r[0].minutes };
-      $('thinkText').textContent = thinkSlot ? '🌿 ' + Core.hm(slot) + 'から' + r[0].minutes + '分、考える時間を入れます。OK？' + (why ? '\n' + why : '') : '🌿 今日は空きが少なめです。動かせる予定を後ろにずらすと、考える時間（' + r[0].minutes + '分）を取れます。';
-      $('thinkOk').hidden = !thinkSlot; $('thinkNo').textContent = thinkSlot ? '今日はしない' : '閉じる'; $('thinkBar').hidden = false;
+      var why = { tired: '疲れているようなので、昼に少し休みませんか？', people: '人と会う予定が続いたので、昼に少し休みませんか？' }[r[0].why];
+      if (!why) return;                      // ふだんの日は、声をかけない
+      thinkSlot = Core.quietSlot(Core.dayModel(r[1], day, r[1].settings), Core.now().minute, r[0].minutes);
+      if (thinkSlot) { thinkSlot.date = day; thinkSlot.minutes = r[0].minutes; }
+      $('thinkText').textContent = why + '\n' + (thinkSlot ? Core.hm(thinkSlot.start) + 'から' + r[0].minutes + '分' + (thinkSlot.inside ? '（「' + thinkSlot.inside + '」の間）' : '') + '。あとで動かせます。' : '11時から15時に、' + r[0].minutes + '分の空きがありません。動かせる予定をずらすと取れます。');
+      $('thinkOk').hidden = $('napOk').hidden = !thinkSlot; $('thinkNo').textContent = thinkSlot ? '今日はしない' : '閉じる'; $('thinkBar').hidden = false;
     }).catch(function () { /* 読めないときは、次に開いたときに */ }).then(function () { advising = false; });
   }
   $('thinkNo').onclick = thinkEnd;
-  $('thinkOk').onclick = function () {
-    var s = thinkSlot, body = { kind: 'block', id: newId(), title: '考える時間', comment: '', date: s.date, time: ('0' + Core.hm(s.start)).slice(-5), minutes: s.minutes, think: 'on', buffer: 'off' };
+  function putQuiet(title) {
+    var s = thinkSlot, body = { kind: 'block', id: newId(), title: title, comment: '', date: s.date, time: ('0' + Core.hm(s.start)).slice(-5), minutes: s.minutes, think: 'on', buffer: 'off' };
     working($('thinkBar'), true);
     ask('createEvent', body).then(function (r) {
       thinkEnd(); go(s.date);
-      toast('入れました：考える時間（' + Core.hm(s.start) + 'から）', function () { return ask('deleteEvent', { kind: 'block', id: body.id, etag: r.event.etag }).then(refresh); });
+      toast('入れました：' + title + '（' + Core.hm(s.start) + 'から）', function () { return ask('deleteEvent', { kind: 'block', id: body.id, etag: r.event.etag }).then(refresh); });
     }, function (e) { $('thinkText').textContent = '入れられたか確かめられませんでした：' + explain(e); }).then(function () { working($('thinkBar'), false); });
-  };
+  }
+  $('thinkOk').onclick = function () { putQuiet('考える時間'); };
+  $('napOk').onclick = function () { putQuiet(NAP); };
 
   /* ---------- 探す ---------- */
   $('find').onclick = function () {
@@ -1562,6 +1571,7 @@
   $('sDays').value = 7; $('sMin').value = 60;
   $('sShare').hidden = !navigator.share;
   $('free').onclick = function () {
+    openSettings(false);
     var today = Core.now().date, first = week ? Core.weekStart(date) : date;
     $('sFrom').min = today; $('sFrom').value = first < today ? today : first;
     weekData = null; $('sender').showModal(); write();

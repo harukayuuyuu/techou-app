@@ -185,7 +185,7 @@ dialog p { overflow-wrap: anywhere; }
 .biz.biz-maybe { background: oklch(.97 .05 99); border-color: oklch(.72 .11 88); }
 .biz .star { background: #fff; border-radius: 50%; padding: 2px; margin: 2px 6px 1px 0; }
 .biz.short .star, .week .biz .star { padding: 0; margin: 0 3px 0 0; }
-#eForm.only-mark > :not(.keep), #eForm.only-mark label:has(#eCat) { display: none !important; }
+#eForm.only-mark > :not(.keep), #eMore:is(.only-mark *) > :not(.keep), #eForm.only-mark label:has(#eCat) { display: none !important; }
 /* 自動で付ける言葉・事業家アプリを開く */
 .cat { flex-wrap: wrap; }
 .settings .cat .words { flex: 1 0 calc(100% - 32px); margin: 0 0 8px 32px; font-size: 15px; }
@@ -343,3 +343,8 @@ main.loading .month { opacity: .45; }
 #consult .row { flex-wrap: wrap; }
 .m-moon { font-size: 11px; line-height: 15px; flex: none; }
 #nSugo { margin: 6px 8px 6px 0; }
+.more { margin: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.more > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; color: #235a3f; font-size: 15px; }
+.more > summary::before { content: '▸'; } .more[open] > summary::before { content: '▾'; }
+#prefs #free { margin-top: 12px; border: 1px solid #b9b5a8; background: #fff; padding: 0 14px; }
+.think-bar .row { flex-wrap: wrap; }

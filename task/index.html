@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="29492b06b88b">
+<meta name="app-version" content="0e4ada5c4379">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
-<link rel="stylesheet" href="techou.css?v=29492b06b88b">
+<link rel="stylesheet" href="techou.css?v=0e4ada5c4379">
 </head>
 <body data-start="tasks">
 <header>
@@ -29,7 +29,6 @@
     </div>
     <p id="summary" class="summary" role="status"></p>
     <select id="mMin" class="m-min" aria-label="月の画面に名前を出す予定の長さ" hidden></select>
-    <button id="free" class="text" hidden>空きを送る</button>
     <button id="today" class="text">今日</button>
   </div>
   <div id="helperBar" class="helper-bar" hidden>
@@ -40,12 +39,13 @@
   </div>
   <div id="thinkBar" class="think-bar" role="status" hidden>
     <p id="thinkText"></p>
-    <div class="row"><button id="thinkOk" class="main">OK</button><button id="thinkNo" class="text">今日はしない</button></div>
+    <div class="row"><button id="napOk" class="main">😴 お昼寝</button><button id="thinkOk" class="main">🌿 考える時間</button><button id="thinkNo" class="text">今日はしない</button></div>
   </div>
 </header>
 
 <section id="settings" class="settings" hidden>
   <div id="prefs" hidden>
+    <button id="free">📤 空いている時間を文章にして送る</button>
     <h2>種類と色</h2>
     <div id="cats"></div>
     <button id="catAdd" class="text">＋ 種類を増やす</button>
@@ -64,7 +64,7 @@
     </div>
     <div id="peopleBox" hidden>
       <h2>人と関わる</h2>
-      <label>名前にこの言葉が入っている予定・タスクを「人と関わる」と見ます（「、」で区切る）。考える時間の長さを決めるのに使います
+      <label>名前にこの言葉が入っている予定・タスクを「人と関わる」と見ます（「、」で区切る）。昼に休む時間を勧めるかを決めるのに使います
         <input id="pPeople" type="text" autocomplete="off"></label>
     </div>
     <h2>事業家アプリ</h2>
@@ -159,6 +159,9 @@
       <label>開始<select id="eStart"></select></label>
       <label>長さ<select id="eLen"></select></label>
     </div>
+    <label>種類<select id="eCat"></select></label>
+    <details id="eMore" class="more keep">
+    <summary>くわしく（繰り返し・①〜④など）</summary>
     <div id="eRuleBox" class="pair">
       <label>繰り返し<select id="eRule"></select></label>
       <label id="eUntilBox">いつまで（空＝ずっと）<input id="eUntil" type="date"></label>
@@ -168,10 +171,7 @@
       <div id="eDays" class="days" role="group" aria-label="繰り返す曜日"></div>
     </div>
     <p id="eRuleNote" class="note"></p>
-    <div class="pair keep">
-      <label>種類<select id="eCat"></select></label>
-      <label>マトリックス<select id="eMatrix"></select></label>
-    </div>
+    <label class="keep">マトリックス<select id="eMatrix"></select></label>
     <label id="eThinkBox" class="check"><input id="eThink" type="checkbox"> 🌿 考える時間（ひとりで静かに考える。AI での作業は入れない）</label>
     <label id="ePeopleBox">人と関わる<select id="ePeople"></select></label>
     <label>コメント（なぜこの予定が必要か）<textarea id="eComment" rows="2" maxlength="4000"></textarea></label>
@@ -181,6 +181,7 @@
     <label id="eMonthBox" class="check"><input id="eMonth" type="checkbox"> 月の画面に、いつも名前を出す（短い予定でも）</label>
     <label id="eBufferBox" class="check keep"><input id="eBuffer" type="checkbox"> <span id="eBufferText"></span></label>
     <label id="eRemindBox" class="check"><input id="eRemind" type="checkbox"> <span id="eRemindText"></span></label>
+    </details>
     <p id="eNote" class="note"></p>
     <p id="eError" class="error keep" role="alert"></p>
     <div class="row keep">
@@ -200,8 +201,10 @@
     </div>
     <div class="pair even">
       <label>締切（空＝なし）<input id="kDue" type="date"></label>
-      <label>繰り返し<select id="kRepeat"></select></label>
     </div>
+    <details id="kMore" class="more">
+    <summary>くわしく（繰り返し・STEP など）</summary>
+    <label>繰り返し<select id="kRepeat"></select></label>
     <label>かかる時間の目安<select id="kEst"></select></label>
     <div id="kMarks">
       <label class="check"><input id="kPeople" type="checkbox"> 人と関わる</label>
@@ -212,6 +215,7 @@
       <div id="kSteps"></div>
       <button id="kAdd" class="text" type="button">＋ STEP を足す</button>
     </fieldset>
+    </details>
     <p id="kError" class="error" role="alert"></p>
     <div class="row">
       <button id="kSave" class="main" type="submit">保存</button>
@@ -369,7 +373,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=29492b06b88b"></script>
-<script src="techou.js?v=29492b06b88b"></script>
+<script src="core.js?v=0e4ada5c4379"></script>
+<script src="techou.js?v=0e4ada5c4379"></script>
 </body>
 </html>

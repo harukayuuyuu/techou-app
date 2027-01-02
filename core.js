@@ -354,5 +354,63 @@ var Core = (function () {
     return Object.keys(on).length;
   }
 
-  return { moonAt: moonAt, moons: moons, moonOn: moonOn, SUGO_START: SUGO_START, sugoStages: sugoStages, sugoMonthFrom: sugoMonthFrom, sugoCount: sugoCount, sugoActive: sugoActive, consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, quietSlot: quietSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
+  /* ---------- カレンダーのファイル（.ics）を読む 2027-01-02 ----------
+   * 日本時間だけを扱う。from〜to（両端を含む）にかかる予定を返す。読めない予定は数だけ返す（黙って捨てない） */
+  function parseIcs(text, from, to) {
+    var out = { items: [], past: 0, later: 0, bad: 0, once: 0 }, ev = null, skip = '';
+    function plainText(s) { return s.replace(/\\([nN,;\\])/g, function (m, c) { return c === 'n' || c === 'N' ? '\n' : c; }); }
+    function at(p) {                         // { day } か { ms }。読めなければ null
+      var m = p && /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?$/.exec(p.v); if (!m) return null;
+      var d = m[1] + '-' + m[2] + '-' + m[3]; if (isNaN(Date.parse(d)) || addDays(d, 0) !== d) return null;
+      if (!m[4]) return { day: d };
+      var tz = /TZID="?([^";:]+)/i.exec(p.p); if (!m[7] && tz && !/Tokyo|Japan/i.test(tz[1])) return null;
+      var ms = Date.parse(d + 'T' + m[4] + ':' + m[5] + ':00' + (m[7] ? 'Z' : '+09:00')); return isNaN(ms) ? null : { ms: ms };
+    }
+    function jst(ms) { return new Date(ms + 32400000).toISOString().slice(0, 16) + ':00+09:00'; }
+    function put(e, a, b) {
+      var start = a.day || jst(a.ms).slice(0, 10), last = a.day ? addDays(b.day, -1) : jst(b.ms - 1).slice(0, 10), uid = (e.UID || { v: '' }).v;
+      if (last < from) { out.past++; return; } if (start > to) { out.later++; return; }
+      var s = a.day || jst(a.ms), m = /^(.+?)-\d{4}-?\d\d-?\d\dT?\d*/.exec(uid), url = (e.URL || { v: '' }).v, memo = plainText((e.DESCRIPTION || { v: '' }).v);
+      if (/^https?:\/\//.test(url) && memo.indexOf(url) < 0) memo += (memo ? '\n' : '') + url;
+      out.items.push({ key: (uid || plainText((e.SUMMARY || { v: '' }).v)) + '|' + s, series: m ? m[1] : uid, title: plainText((e.SUMMARY || { v: '' }).v).replace(/\s+/g, ' ').trim().slice(0, 200) || '（名前なし）',
+        comment: memo.slice(0, 4000), location: plainText((e.LOCATION || { v: '' }).v).replace(/\s+/g, ' ').trim().slice(0, 1000), allDay: !!a.day, start: s, end: a.day ? b.day : jst(b.ms) });
+    }
+    function close(e) {
+      var a = at(e.DTSTART), b = at(e.DTEND), r = (e.RRULE || { v: '' }).v;
+      if ((e.STATUS || { v: '' }).v === 'CANCELLED') return;
+      if (!a) { out.bad++; return; }
+      if (a.day) { if (!b || !b.day || b.day <= a.day) b = { day: addDays(a.day, 1) }; } else if (!b || !b.ms || b.ms < a.ms + 60000) b = { ms: a.ms + 15 * 60000 };   // 終わりがない予定は15分
+      if (!r) { put(e, a, b); return; }
+      var every = Number((/INTERVAL=(\d+)/.exec(r) || [])[1] || 1), until = ((/UNTIL=(\d{8})/.exec(r) || [])[1] || '99991231').replace(/(....)(..)(..)/, '$1-$2-$3');
+      if (!/FREQ=YEARLY/.test(r) || /COUNT=|BY/.test(r)) { out.once++; put(e, a, b); return; }   // 毎年のほかは、1回目だけ
+      var first = a.day || jst(a.ms).slice(0, 10), y0 = Number(first.slice(0, 4));
+      for (var y = y0; y <= Number(to.slice(0, 4)); y += every) {
+        var d = y + first.slice(4); if (d > until) break; if (addDays(d, 0) !== d) continue;   // 2月29日がない年は飛ばす
+        var n = Math.round((Date.parse(d) - Date.parse(first)) / 86400000); if (d < addDays(from, -366)) continue;
+        put(e, a.day ? { day: d } : { ms: a.ms + n * 86400000 }, a.day ? { day: addDays(b.day, n) } : { ms: b.ms + n * 86400000 });
+      }
+    }
+    String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n').forEach(function (l) {
+      var m = /^([A-Za-z-]+)((?:;(?:"[^"]*"|[^":])*)?):([\s\S]*)$/.exec(l); if (!m) return;
+      var k = m[1].toUpperCase();
+      if (k === 'BEGIN') { if (m[3] === 'VEVENT') ev = {}; else if (ev) skip = m[3]; return; }
+      if (k === 'END') { if (m[3] === 'VEVENT') { if (ev) close(ev); ev = null; } else if (m[3] === skip) skip = ''; return; }
+      if (ev && !skip && !ev[k]) ev[k] = { p: m[2], v: m[3] };
+    });
+    var seen = {}; out.items = out.items.filter(function (x) { if (seen[x.key]) return false; seen[x.key] = 1; return true; })
+      .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+    return out;
+  }
+  // 手帳にもうある予定をのぞき、くり返しを1行にまとめる。have：{ k, t, s } の一覧
+  function importRows(items, have) {
+    var keys = {}, same = {}, by = {}, rows = [];
+    have.forEach(function (h) { if (h.k) keys[h.k] = 1; same[fold(h.t) + '|' + (h.s.length === 10 ? h.s : Date.parse(h.s))] = 1; });
+    items.forEach(function (x) {
+      var id = x.series + '|' + x.title, r = by[id]; if (!r) { r = by[id] = { title: x.title, items: [], dup: 0, first: x }; rows.push(r); }
+      if (keys[x.key] || same[fold(x.title) + '|' + (x.allDay ? x.start : Date.parse(x.start))]) r.dup++; else r.items.push(x);
+    });
+    return rows;
+  }
+
+  return { parseIcs: parseIcs, importRows: importRows, moonAt: moonAt, moons: moons, moonOn: moonOn, SUGO_START: SUGO_START, sugoStages: sugoStages, sugoMonthFrom: sugoMonthFrom, sugoCount: sugoCount, sugoActive: sugoActive, consultDay: consultDay, consultLine: consultLine, consultText: consultText, answerLines: answerLines, monthModel: monthModel, addMonths: addMonths, fold: fold, quietSlot: quietSlot, taskLength: taskLength, dueLabel: dueLabel, autoCategory: autoCategory, mainLink: mainLink, placeLinks: placeLinks, links: links, freeText: freeText, span: span, gaps: gaps, lanes: lanes, hm: hm, parseHM: parseHM, duration: duration, addDays: addDays, dateLabel: dateLabel, local: local, now: now, weekStart: weekStart, dayModel: dayModel };
 })();

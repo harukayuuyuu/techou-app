@@ -369,7 +369,7 @@
   }
   // 通信している間はボタンを押せなくする（二重に送らない）
   function working(box, on) { box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); box.dataset.busy = on ? '1' : ''; }
-  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks', 'night', 'restAsk', 'restPick'].forEach(function (id) {
+  ['detail', 'editor', 'tEditor', 'finder', 'sender', 'helper', 'thanks', 'night', 'restAsk', 'restPick', 'importer'].forEach(function (id) {
     $(id).addEventListener('cancel', function (e) { if (this.dataset.busy) e.preventDefault(); });
   });
 
@@ -1035,6 +1035,7 @@
     helper = h || null; $('toMonth').hidden = !(helper && helper.month) && !month;
     $('helperBar').hidden = !helper; $('tHelper').hidden = !helper; $('toNight').hidden = !(helper && helper.night);
     $('toSugo').hidden = $('nSugo').hidden = !(helper && helper.sugo);
+    $('impOpen').hidden = !(helper && helper['import']);
     if (helper && helper.sugo) askMoon();
     if (helper && helper.night) adviseThink();
     if (helper && /[?&]open=thanks\b/.test(location.search) && !openedOnce) { openedOnce = true; openThanks(); }
@@ -1594,6 +1595,83 @@
       press(b, function () { $('finder').close(); setView('day', at.date); });
     });
   }
+
+  /* ---------- ファイルから予定を取り込む 2027-01-02 ----------
+   * ファイルは端末の中で読む。選んだ予定だけを GAS に送る（AI には送らない） */
+  var impRows = [], impLast = null, impRun = null;
+  function hex(n) { var a = new Uint8Array(n / 2); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  $('impOpen').onclick = function () {
+    openSettings(false); impRows = []; impRun = null; $('iFile').value = ''; $('iList').textContent = $('iMsg').textContent = $('iSum').textContent = ''; $('iPick').hidden = $('iUndoBox').hidden = true; $('iGo').hidden = true;
+    $('importer').showModal(); impCheck([]);
+  };
+  $('iClose').onclick = function () { $('importer').close(); };
+  function impSpan() { var d = Core.now().date; return { from: d, to: Core.addDays(d, 365) }; }
+  function impUndoShow(last) {
+    impLast = last; $('iUndoBox').hidden = !last; $('iUndoAsk').hidden = true; $('iUndo').hidden = false;
+    if (last) $('iUndoText').textContent = '前回の取り込み：' + last.at.slice(0, 16) + '　' + last.count + '件';
+  }
+  function impCheck(items) { return ask('importCheck', impSpan()).then(function (r) { impUndoShow(r.last); return Core.importRows(items, r.have); }, function (e) { $('iMsg').textContent = '手帳の予定を読めませんでした：' + explain(e); throw e; }); }
+  $('iFile').onchange = function () {
+    var files = Array.prototype.slice.call(this.files), s = impSpan(); if (!files.length) return;
+    impRun = null; $('iMsg').textContent = ''; $('iList').textContent = ''; $('iSum').textContent = '読んでいます…'; $('iPick').hidden = $('iGo').hidden = true;
+    if (files.some(function (f) { return f.size > 20000000; })) { $('iSum').textContent = ''; $('iMsg').textContent = 'ファイルが大きすぎます'; return; }
+    Promise.all(files.map(function (f) { return f.text(); })).then(function (t) {
+      var all = { items: [], past: 0, later: 0, bad: 0, once: 0 };
+      t.forEach(function (x) { var p = Core.parseIcs(x, s.from, s.to); all.items = all.items.concat(p.items); ['past', 'later', 'bad', 'once'].forEach(function (k) { all[k] += p[k]; }); });
+      if (!t.some(function (x) { return /BEGIN:VCALENDAR/.test(x); })) throw new Error('カレンダーのファイル（.ics）ではないようです');
+      return impCheck(all.items).then(function (rows) { impRows = rows; impDraw(all); });
+    }).catch(function (e) { $('iSum').textContent = ''; if (!$('iMsg').textContent) $('iMsg').textContent = '読めませんでした：' + explain(e); });
+  };
+  function impWhen(x) {
+    var d = x.start.slice(0, 10), y = d.slice(0, 4) === Core.now().date.slice(0, 4) ? '' : d.slice(0, 4) + '年', last = Core.addDays(x.end.slice(0, 10), -1);
+    return y + Core.dateLabel(d) + ' ' + (x.allDay ? (last > d ? '〜' + Core.dateLabel(last) + ' ' : '') + '終日' : x.start.slice(11, 16).replace(/^0/, ''));
+  }
+  function impDraw(all) {
+    var box = $('iList'), fresh = impRows.filter(function (r) { return r.items.length; }), dup = impRows.reduce(function (n, r) { return n + r.dup; }, 0), notes = [];
+    box.textContent = '';
+    fresh.forEach(function (r) {
+      var l = document.createElement('label'), c = document.createElement('input'); l.className = 'i-row'; c.type = 'checkbox'; c.checked = true; c.onchange = impCount; r.box = c; l.appendChild(c);
+      var b = el('', '', l); el('i-name', r.title, b); el('note', impWhen(r.items[0]) + (r.items.length > 1 ? '　ほか' + (r.items.length - 1) + '回' : ''), b); box.appendChild(l);
+    });
+    if (dup) notes.push('手帳にもうある予定：' + dup + '件（入れません）');
+    if (all.later) notes.push('1年より先の予定：' + all.later + '件（入れません）');
+    if (all.once) notes.push('くり返しの決まりを読めず、1回目だけを出した予定：' + all.once + '件');
+    if (all.bad) notes.push('⚠ 日時を読めなかった予定：' + all.bad + '件。Yahoo! の画面で確かめてください');
+    $('iSum').textContent = (fresh.length ? '' : '新しく入れる予定はありません。\n') + notes.join('\n');
+    $('iPick').hidden = $('iGo').hidden = !fresh.length; impCount();
+  }
+  function impChosen() { return impRows.reduce(function (a, r) { return a.concat(r.box && r.box.checked ? r.items : []); }, []); }
+  function impCount() { var n = impChosen().length; $('iGo').textContent = n ? '選んだ' + n + '件を入れる' : '予定を選んでください'; $('iGo').disabled = !n; }
+  function impAll(on) { impRows.forEach(function (r) { if (r.box) r.box.checked = on; }); impCount(); }
+  $('iAll').onclick = function () { impAll(true); }; $('iNone').onclick = function () { impAll(false); };
+  $('iGo').onclick = function () {
+    if (!impRun) {
+      var list = impChosen(), batch = hex(24); if (!list.length) return;
+      if (list.length > 2000) { $('iMsg').textContent = '1回に入れられるのは2000件までです。いらない予定を外してください'; return; }
+      impRun = { batch: batch, at: 0, list: list.map(function (x, i) { return { id: batch + ('000' + i.toString(32)).slice(-4), key: x.key, series: x.series, title: x.title, comment: x.comment, location: x.location, allDay: x.allDay, start: x.start, end: x.end }; }) };
+    }
+    working($('importer'), true); $('iList').querySelectorAll('input').forEach(function (c) { c.disabled = true; }); $('iFile').disabled = true; $('iMsg').textContent = '';
+    (function step() {
+      if (impRun.at >= impRun.list.length) return Promise.resolve();
+      $('iGo').textContent = '入れています… ' + impRun.at + ' / ' + impRun.list.length;
+      return ask('importEvents', { batch: impRun.batch, items: impRun.list.slice(impRun.at, impRun.at + 15) }).then(function (r) {
+        impRun.at += r.done; impUndoShow(r.last); if (r.error) throw new Error(r.error); return step();
+      });
+    })().then(function () {
+      var n = impRun.list.length; impRun = null; impRows = []; $('iList').textContent = ''; $('iPick').hidden = $('iGo').hidden = true; $('iFile').value = '';
+      $('iSum').textContent = '✓ ' + n + '件を入れました。手帳で確かめたら、パソコンに保存したファイルは消してください。'; refresh();
+    }, function (e) { $('iMsg').textContent = impRun.list.length + '件のうち' + impRun.at + '件まで入りました。止まった理由：' + explain(e) + '\n「続きを入れる」を押すと、残りを入れます。'; refresh(); })
+      .then(function () { working($('importer'), false); $('iFile').disabled = false; if (impRun) { $('iGo').textContent = '続きを入れる（残り' + (impRun.list.length - impRun.at) + '件）'; $('iPick').hidden = true; } });
+  };
+  $('iUndo').onclick = function () { $('iUndoAsk').hidden = false; $('iUndo').hidden = true; };
+  $('iUndoNo').onclick = function () { impUndoShow(impLast); };
+  $('iUndoYes').onclick = function () {
+    var batch = impLast.batch, gone = 0, kept = 0; working($('importer'), true); $('iMsg').textContent = '';
+    (function step() {
+      return ask('undoImport', { batch: batch }).then(function (r) { gone += r.removed; kept = r.kept; $('iUndoText').textContent = '消しています… ' + gone + '件'; if (r.left && r.removed) return step(); });
+    })().then(function () { impRun = null; impRows = []; $('iList').textContent = ''; $('iPick').hidden = $('iGo').hidden = true; $('iFile').value = ''; impUndoShow(null); $('iSum').textContent = '取り込んだ' + gone + '件を消して、元に戻しました。' + (kept ? '\nほかの人が関わる予定' + kept + '件は残しました。' : ''); refresh(); },
+      function (e) { impUndoShow(impLast); $('iMsg').textContent = gone + '件まで消しました。もう一度押すと続きを消します：' + explain(e); }).then(function () { working($('importer'), false); });
+  };
 
   /* ---------- 空いている時間を文章にする ---------- */
   var weekData = null, writing = 0;

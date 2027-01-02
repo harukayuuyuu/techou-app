@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffefa">
-<meta name="app-version" content="db87386b5419">
+<meta name="app-version" content="2064cf63daa3">
 <title>タスク</title>
 <link rel="manifest" href="task/manifest.webmanifest">
 <link rel="icon" href="task/icon-192.png">
-<link rel="stylesheet" href="techou.css?v=db87386b5419">
+<link rel="stylesheet" href="techou.css?v=2064cf63daa3">
 </head>
 <body data-start="tasks">
 <header>
@@ -46,6 +46,7 @@
 <section id="settings" class="settings" hidden>
   <div id="prefs" hidden>
     <button id="free">📤 空いている時間を文章にして送る</button>
+    <button id="impOpen" hidden>📥 ファイルから予定を取り込む</button>
     <h2>種類と色</h2>
     <div id="cats"></div>
     <button id="catAdd" class="text">＋ 種類を増やす</button>
@@ -329,6 +330,25 @@
   <button id="nClose" class="text" type="button">閉じる</button>
 </dialog>
 
+<dialog id="importer" aria-labelledby="iHead">
+  <h2 id="iHead">ファイルから予定を取り込む</h2>
+  <p class="note">Yahoo!カレンダーなどから取り出したファイル（.ics）を選ぶと、今日から1年分の予定が一覧に出ます。入れるまで、手帳は変わりません。</p>
+  <input id="iFile" type="file" accept=".ics,text/calendar" multiple aria-label="取り込むファイル">
+  <p id="iSum" class="note" role="status"></p>
+  <div id="iPick" hidden>
+    <p class="c-warn">患者さんの名前など、個人がわかる予定は外してください。入れた予定は「動かせない予定」になり、通知は付きません。</p>
+    <div class="row"><button id="iAll" class="text" type="button">全部選ぶ</button><button id="iNone" class="text" type="button">全部外す</button></div>
+  </div>
+  <div id="iList"></div>
+  <p id="iMsg" class="error" role="alert"></p>
+  <div class="row"><button id="iGo" class="main" type="button" hidden></button><button id="iClose" class="text" type="button">閉じる</button></div>
+  <div id="iUndoBox" class="i-undo" hidden>
+    <p id="iUndoText"></p>
+    <button id="iUndo" class="text" type="button">まとめて元に戻す</button>
+    <div id="iUndoAsk" hidden><p>この回に取り込んだ予定を、手帳と Google カレンダーから全部消します。あとから直した予定も消えます。</p><div class="row"><button id="iUndoYes" class="main red" type="button">全部消す</button><button id="iUndoNo" class="text" type="button">やめる</button></div></div>
+  </div>
+</dialog>
+
 <dialog id="moonAsk" aria-labelledby="mqHead">
   <h2 id="mqHead"></h2>
   <p id="mqText"></p>
@@ -381,7 +401,7 @@
   </div>
 </dialog>
 
-<script src="core.js?v=db87386b5419"></script>
-<script src="techou.js?v=db87386b5419"></script>
+<script src="core.js?v=2064cf63daa3"></script>
+<script src="techou.js?v=2064cf63daa3"></script>
 </body>
 </html>

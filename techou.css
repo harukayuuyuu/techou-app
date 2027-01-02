@@ -346,8 +346,15 @@ main.loading .month { opacity: .45; }
 .more { margin: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .more > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; color: #235a3f; font-size: 15px; }
 .more > summary::before { content: '▸'; } .more[open] > summary::before { content: '▾'; }
-#prefs #free { margin-top: 12px; border: 1px solid #b9b5a8; background: #fff; padding: 0 14px; }
+#prefs :is(#free, #impOpen) { margin-top: 12px; border: 1px solid #b9b5a8; background: #fff; padding: 0 14px; }
 .think-bar .row { flex-wrap: wrap; }
 .rest { position: absolute; right: 2px; width: 46%; z-index: 2; box-sizing: border-box; border: 2px dashed oklch(.62 .08 180); border-radius: 8px; background: oklch(.98 .015 180 / .88); color: #235a3f; font-size: 13.5px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .rest:hover { background: oklch(.94 .03 180); }
 .d-rest { margin-bottom: 10px; } .p-row { flex-wrap: wrap; }
+#importer { width: min(94vw, 560px); }
+#iFile { width: 100%; font: inherit; font-size: 15px; padding: 10px; border: 1px dashed #8b908c; border-radius: 8px; }
+#iList { max-height: 46dvh; overflow: auto; }
+.i-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 2px; border-bottom: 1px solid var(--line); cursor: pointer; } .i-row input { width: 22px; height: 22px; flex: none; } .i-row > div { min-width: 0; }
+.i-name { font-size: 16px; overflow-wrap: anywhere; } .i-row .note { margin: 0; }
+#iSum:empty, #iMsg:empty { display: none; }
+.i-undo { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); } .i-undo p { margin-bottom: 6px; }

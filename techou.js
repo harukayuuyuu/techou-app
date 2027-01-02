@@ -1633,6 +1633,8 @@
       var l = document.createElement('label'), c = document.createElement('input'); l.className = 'i-row'; c.type = 'checkbox'; c.checked = true; c.onchange = impCount; r.box = c; l.appendChild(c);
       var b = el('', '', l); el('i-name', r.title, b); el('note', impWhen(r.items[0]) + (r.items.length > 1 ? '　ほか' + (r.items.length - 1) + '回' : ''), b); box.appendChild(l);
     });
+    var twin = impRows.reduce(function (n, r) { return n + r.twin; }, 0);
+    if (twin) notes.push('ファイルの中で、名前と日時が同じ予定を1つにまとめました：' + twin + '件');
     if (dup) notes.push('手帳にもうある予定：' + dup + '件（入れません）');
     if (all.later) notes.push('1年より先の予定：' + all.later + '件（入れません）');
     if (all.once) notes.push('くり返しの決まりを読めず、1回目だけを出した予定：' + all.once + '件');

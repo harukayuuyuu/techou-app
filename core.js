@@ -401,13 +401,15 @@ var Core = (function () {
       .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
     return out;
   }
-  // 手帳にもうある予定をのぞき、くり返しを1行にまとめる。have：{ k, t, s } の一覧
+  // 手帳にもうある予定（dup）と、ファイルの中で名前も日時も同じ2つめ（twin）をのぞき、くり返しを1行にまとめる。have：{ k, t, s } の一覧
   function importRows(items, have) {
-    var keys = {}, same = {}, by = {}, rows = [];
+    var keys = {}, same = {}, by = {}, rows = [], twins = {};
     have.forEach(function (h) { if (h.k) keys[h.k] = 1; same[fold(h.t) + '|' + (h.s.length === 10 ? h.s : Date.parse(h.s))] = 1; });
     items.forEach(function (x) {
-      var id = x.series + '|' + x.title, r = by[id]; if (!r) { r = by[id] = { title: x.title, items: [], dup: 0, first: x }; rows.push(r); }
-      if (keys[x.key] || same[fold(x.title) + '|' + (x.allDay ? x.start : Date.parse(x.start))]) r.dup++; else r.items.push(x);
+      var id = x.series + '|' + x.title, r = by[id]; if (!r) { r = by[id] = { title: x.title, items: [], dup: 0, twin: 0, first: x }; rows.push(r); }
+      if (keys[x.key] || same[fold(x.title) + '|' + (x.allDay ? x.start : Date.parse(x.start))]) { r.dup++; return; }
+      var w = fold(x.title) + '|' + x.start + '|' + x.end; if (twins[w]) { r.twin++; return; }
+      twins[w] = 1; r.items.push(x);
     });
     return rows;
   }
